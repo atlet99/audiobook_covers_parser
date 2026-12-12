@@ -60,6 +60,8 @@ class Fetcher:
                 print(f"rate limited on {url}, sleeping {pause:.1f}s", file=sys.stderr)
                 time.sleep(pause)
                 continue
+            if response.status_code in {404, 410}:
+                return None  # gone: a listing tail, retrying wastes requests
             if response.status_code in {403, 503} and not browser_tried:
                 # a browser launch is expensive; one attempt per url is enough
                 browser_tried = True
