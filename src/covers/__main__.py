@@ -80,6 +80,19 @@ def main() -> int:
     fetcher = Fetcher(delay, workers)
     rounds = 0
     fresh_total = 0
+
+    def save() -> None:
+        # publish by actual change against origin/main, not by this run's rows:
+        # a restart must ship the backlog the journal already holds
+        if not journal.covers:
+            return
+        flush(journal, books_path, audiobooks_path)
+        if os.environ.get("PUBLISH") == "1":
+            from .publish import publish
+
+            publish(books_path.parent)
+
+    save()
     try:
         while batches == 0 or rounds < batches:
             rounds += 1
@@ -103,12 +116,7 @@ def main() -> int:
                     file=sys.stderr,
                     flush=True,
                 )
-                if fresh:
-                    flush(journal, books_path, audiobooks_path)
-                    if os.environ.get("PUBLISH") == "1":
-                        from .publish import publish
-
-                        publish(books_path.parent)
+                save()
             if batches and rounds >= batches:
                 break
             if fresh_total == 0:
@@ -117,7 +125,6 @@ def main() -> int:
                 time.sleep(batch_sleep)
     finally:
         journal.close()
-    flush(journal, books_path, audiobooks_path)
     if batches == 0 and fresh_total == 0 and fetcher.failures:
         print("stopped with network failures; rerun to resume", file=sys.stderr)
         return 1
