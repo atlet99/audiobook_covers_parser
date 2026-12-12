@@ -46,6 +46,8 @@ class Fetcher:
                 response = self.session.get(url, timeout=30)
             except Exception as error:  # noqa: BLE001
                 print(f"fetch {url}: {error}", file=sys.stderr)
+                # stale keep-alive connections stall; retry on a fresh session
+                self._local.session = requests.Session(impersonate="chrome")
                 time.sleep(self.limiter.interval * (attempt + 1))
                 continue
             if response.status_code == 200:
