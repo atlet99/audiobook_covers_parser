@@ -28,6 +28,7 @@ layout: null
       padding: .6rem 0; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center;
     }
     .search input { font: inherit; padding: .45rem .6rem; width: min(28rem, 100%); }
+    .search select { font: inherit; padding: .35rem .6rem; min-height: 40px; max-width: 100%; }
     .search .count { color: #555; font-size: .9rem; }
     .tabs { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .3rem; }
     .tabs button {
@@ -53,13 +54,28 @@ layout: null
       <button type="button" data-filter="book" aria-pressed="false">Books</button>
       <button type="button" data-filter="audiobook" aria-pressed="false">Audiobooks</button>
     </nav>
+    <select id="genre" aria-label="Filter by genre">
+      <option value="">All genres</option>
+      {%- assign all_rows = site.data.books | concat: site.data.audiobooks -%}
+      {%- assign genre_words = "" | split: "" -%}
+      {%- for row in all_rows -%}
+        {%- assign parts = row.genre | split: ", " -%}
+        {%- for part in parts -%}
+          {%- assign genre_words = genre_words | push: part -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {%- assign genres = genre_words | uniq | sort -%}
+      {%- for genre in genres %}
+      <option value="{{ genre | escape }}">{{ genre | escape }}</option>
+      {%- endfor %}
+    </select>
   </div>
 
   <section data-kind="book">
     <h2>Books ({{ site.data.books | size }})</h2>
     <div class="grid">
     {% for row in site.data.books %}
-      <figure>
+      <figure data-genre="{{ row.genre | escape }}">
         <a href="{{ row.page_url }}">
           {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
         </a>
@@ -78,7 +94,7 @@ layout: null
     <h2>Audiobooks ({{ site.data.audiobooks | size }})</h2>
     <div class="grid">
     {% for row in site.data.audiobooks %}
-      <figure>
+      <figure data-genre="{{ row.genre | escape }}">
         <a href="{{ row.page_url }}">
           {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
         </a>
@@ -106,6 +122,10 @@ layout: null
     return {
       el,
       kind: el.closest("section").dataset.kind,
+      genres: normalize(el.dataset.genre || "")
+        .split(",")
+        .map((genre) => genre.trim())
+        .filter(Boolean),
       text: normalize(parts.map((part) => part.textContent).join(" ")),
       hidden: false,
     };
@@ -113,16 +133,19 @@ layout: null
   const input = document.getElementById("q");
   const count = document.getElementById("count");
   const tabs = [...document.querySelectorAll(".tabs button")];
+  const genreSelect = document.getElementById("genre");
   const sections = [...document.querySelectorAll("section")];
   const totals = { all: figures.length };
   for (const item of figures) totals[item.kind] = (totals[item.kind] || 0) + 1;
   let kind = "all";
   const apply = () => {
     const tokens = normalize(input.value).split(/\s+/).filter(Boolean);
+    const genre = normalize(genreSelect.value);
     let shown = 0;
     for (const item of figures) {
       const match =
         (kind === "all" || item.kind === kind) &&
+        (!genre || item.genres.includes(genre)) &&
         tokens.every((token) => item.text.includes(token));
       if (match) shown += 1;
       if (match === item.hidden) {
@@ -133,7 +156,8 @@ layout: null
     for (const section of sections) {
       section.hidden = kind !== "all" && section.dataset.kind !== kind;
     }
-    count.textContent = tokens.length || kind !== "all" ? `${shown} of ${totals[kind]}` : "";
+    count.textContent =
+      tokens.length || kind !== "all" || genre ? `${shown} of ${totals[kind]}` : "";
   };
   for (const button of tabs) {
     button.addEventListener("click", () => {
@@ -142,6 +166,7 @@ layout: null
       apply();
     });
   }
+  genreSelect.addEventListener("change", apply);
   let timer;
   input.addEventListener("input", () => {
     clearTimeout(timer);
