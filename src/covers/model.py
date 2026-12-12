@@ -1,3 +1,4 @@
+import unicodedata
 from dataclasses import dataclass
 
 HEADER = (
@@ -14,7 +15,7 @@ HEADER = (
 
 
 def clean(value: str) -> str:
-    return " ".join(value.split())
+    return unicodedata.normalize("NFC", " ".join(value.split()))
 
 
 @dataclass(slots=True)
