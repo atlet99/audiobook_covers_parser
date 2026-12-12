@@ -14,6 +14,13 @@ layout: null
     figure { margin: 0; content-visibility: auto; contain-intrinsic-size: auto 320px; }
     img { width: 100%; height: auto; display: block; }
     figcaption { font-size: .85rem; margin-top: .4rem; }
+    figure[hidden] { display: none; }
+    .search {
+      position: sticky; top: 0; z-index: 1; background: Canvas; padding: .6rem 0;
+      display: flex; gap: .75rem; align-items: center;
+    }
+    .search input { font: inherit; padding: .4rem .6rem; width: min(28rem, 100%); }
+    .search .count { color: #555; font-size: .9rem; }
     .author { color: #444; }
     .narrator { color: #666; font-size: .8rem; }
     .desc {
@@ -24,6 +31,11 @@ layout: null
 </head>
 <body>
   <h1>{{ site.title }}</h1>
+
+  <div class="search">
+    <input id="q" type="search" placeholder="Search by title, author or narrator" aria-label="Search by title, author or narrator" autocomplete="off">
+    <span class="count" id="count" aria-live="polite"></span>
+  </div>
 
   <h2>Books ({{ site.data.books | size }})</h2>
   <div class="grid">
@@ -58,5 +70,46 @@ layout: null
     </figure>
   {% endfor %}
   </div>
+<script>
+(() => {
+  const normalize = (value) => value.toLowerCase().replaceAll("ё", "е");
+  const figures = [...document.querySelectorAll("figure")].map((el) => {
+    const caption = el.querySelector("figcaption");
+    const parts = [
+      caption.querySelector("strong"),
+      caption.querySelector(".author"),
+      caption.querySelector(".narrator"),
+    ].filter(Boolean);
+    return { el, text: normalize(parts.map((part) => part.textContent).join(" ")), hidden: false };
+  });
+  const input = document.getElementById("q");
+  const count = document.getElementById("count");
+  const total = figures.length;
+  const apply = () => {
+    const tokens = normalize(input.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const item of figures) {
+      const match = tokens.every((token) => item.text.includes(token));
+      if (match) shown += 1;
+      if (match === item.hidden) {
+        item.el.hidden = !match;
+        item.hidden = !match;
+      }
+    }
+    count.textContent = tokens.length ? `${shown} of ${total}` : "";
+  };
+  let timer;
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(apply, 150);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      input.value = "";
+      apply();
+    }
+  });
+})();
+</script>
 </body>
 </html>
