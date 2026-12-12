@@ -1,4 +1,7 @@
 camoufox
 curl_cffi
 ddg
+python-telegram-bot
 ruff
+GitPython
+PyGithub
