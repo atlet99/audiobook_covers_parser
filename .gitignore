@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Generated site data
+docs/_data/covers.tsv
+docs/_site/
+docs/.jekyll-cache/
