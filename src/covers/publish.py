@@ -65,7 +65,7 @@ def commit_data(repo: Repo, data: Path) -> str | None:
     tag = time.strftime("data-%Y%m%d-%H%M%S")
     if tag in repo.tags:
         tag = f"{tag}-{commit[:7]}"
-    repo.create_tag(tag, ref=commit)
+    repo.git.update_ref(f"refs/tags/{tag}", commit)
     origin = repo.remotes.origin
     origin.push(f"{commit}:main")
     origin.push(tag)
