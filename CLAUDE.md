@@ -1,5 +1,13 @@
 # Project Rules
 
+## Secrets
+
+- Never read, print or search for values in `.env` (or any env file) directly.
+  To see which keys exist, print names only:
+  `grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env | cut -d= -f1`
+- To fill a value, copy it from the process environment without echoing it:
+  `printf 'KEY=%s\n' "$SOME_ENV_VAR" >> .env`
+
 ## Commit messages
 
 Applies only when asked to write a commit message for a git diff.

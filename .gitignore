@@ -155,7 +155,7 @@ activemq-data/
 .venv
 env/
 venv/
-ENV/
+
 env.bak/
 venv.bak/
 
@@ -226,6 +226,28 @@ __marimo__/
 docs/_data/books.tsv
 docs/_data/audiobooks.tsv
 data/journal.jsonl
-data/SHA256SUMS
+
+
 docs/_site/
 docs/.jekyll-cache/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# IDEs and editors
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
