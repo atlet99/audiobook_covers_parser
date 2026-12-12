@@ -28,7 +28,16 @@ layout: null
       padding: .6rem 0; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center;
     }
     .search input { font: inherit; padding: .45rem .6rem; width: min(28rem, 100%); }
-    .search select { font: inherit; padding: .35rem .6rem; min-height: 40px; max-width: 100%; }
+    .search select {
+      font: inherit; padding: .35rem 2.1rem .35rem .9rem; min-height: 40px; max-width: 100%;
+      appearance: none; -webkit-appearance: none; cursor: pointer; color: inherit;
+      border: 1px solid #999; border-radius: 999px; background-color: transparent;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right .8rem center; background-size: .7rem;
+    }
+    .search input:focus-visible, .search select:focus-visible, .tabs button:focus-visible {
+      outline: 2px solid #333; outline-offset: 2px;
+    }
     .search .count { color: #555; font-size: .9rem; }
     .tabs { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .3rem; }
     .tabs button {
