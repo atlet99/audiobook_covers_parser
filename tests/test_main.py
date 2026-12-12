@@ -25,6 +25,9 @@ class FlushTest(unittest.TestCase):
             self.assertEqual(rows[1][2], "B")
             with gzip.open(audiobooks, "rt") as handle:
                 self.assertEqual(len(list(csv.reader(handle, delimiter="\t"))), 2)
+            first = books.read_bytes()
+            flush(journal, books, audiobooks)
+            self.assertEqual(books.read_bytes(), first)
             sums = (tmp / "SHA256SUMS").read_text().splitlines()
             self.assertEqual(
                 [line.split()[1] for line in sums], ["books.tsv.gz", "audiobooks.tsv.gz"]

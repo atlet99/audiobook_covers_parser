@@ -1,6 +1,7 @@
 import csv
 import gzip
 import hashlib
+import io
 import os
 import sys
 import time
@@ -32,7 +33,12 @@ def source_config(source_id: str) -> SourceConfig | None:
 def write_tsv(path: Path, covers: Iterable[Cover]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    with gzip.open(tmp, "wt", encoding="utf-8", newline="") as handle:
+    # mtime=0 keeps identical data byte-identical, so publishing diffs real changes only
+    with (
+        tmp.open("wb") as raw,
+        gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as compressed,
+        io.TextIOWrapper(compressed, encoding="utf-8", newline="") as handle,
+    ):
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
         writer.writerow(HEADER)
         for cover in covers:
