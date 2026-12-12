@@ -39,6 +39,7 @@ class Fetcher:
         return self._local.session
 
     def get(self, url: str, retries: int = 3) -> str | None:
+        browser_tried = False
         for attempt in range(retries):
             self.limiter.wait()
             try:
@@ -59,7 +60,9 @@ class Fetcher:
                 print(f"rate limited on {url}, sleeping {pause:.1f}s", file=sys.stderr)
                 time.sleep(pause)
                 continue
-            if response.status_code in {403, 503}:
+            if response.status_code in {403, 503} and not browser_tried:
+                # a browser launch is expensive; one attempt per url is enough
+                browser_tried = True
                 html = self._browser(url)
                 if html:
                     return html
