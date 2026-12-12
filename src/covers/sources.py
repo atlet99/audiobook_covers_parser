@@ -57,7 +57,9 @@ def _refresh() -> bool:
 def _todo(urls: Iterable[str], state: Journal | None, max_pages: int) -> Iterator[str]:
     # the budget counts pages that still need fetching, so every run advances
     if _refresh():
-        yield from islice(urls, max_pages or None)
+        # backfill mode: revisit only what was already parsed, never the tail
+        done = urls if state is None else (url for url in urls if state.is_done(url))
+        yield from islice(done, max_pages or None)
         return
     fresh = (url for url in urls if state is None or not state.is_done(url))
     yield from islice(fresh, max_pages or None)
