@@ -92,6 +92,23 @@ def create_release(tag: str, path: Path) -> None:
         print(f"release failed: {error}", file=sys.stderr)
 
 
+async def _deliver(call) -> None:
+    from telegram.error import RetryAfter, TelegramError
+
+    for _ in range(3):
+        try:
+            await call()
+            return
+        except RetryAfter as error:
+            # flood control: the api names the pause, honour it
+            pause = error.retry_after
+            seconds = pause.total_seconds() if hasattr(pause, "total_seconds") else float(pause)
+            await asyncio.sleep(seconds + 1)
+        except TelegramError as error:
+            print(f"telegram: {error}", file=sys.stderr)
+            return
+
+
 def send_telegram(path: Path, tag: str) -> None:
     from telegram import Bot
 
@@ -100,10 +117,28 @@ def send_telegram(path: Path, tag: str) -> None:
 
     async def send() -> None:
         async with Bot(token) as bot:
-            with path.open("rb") as document:
-                await bot.send_document(
-                    chat_id=chat, document=document, caption=f"cover index {tag}"
-                )
+
+            async def call() -> None:
+                with path.open("rb") as document:
+                    await bot.send_document(
+                        chat_id=chat, document=document, caption=f"cover index {tag}"
+                    )
+
+            await _deliver(call)
+
+    asyncio.run(send())
+
+
+def send_alert(text: str) -> None:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat = os.environ.get("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        return
+    from telegram import Bot
+
+    async def send() -> None:
+        async with Bot(token) as bot:
+            await _deliver(lambda: bot.send_message(chat_id=chat, text=text))
 
     asyncio.run(send())
 

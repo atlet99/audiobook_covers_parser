@@ -139,9 +139,12 @@ def main() -> int:
                 save()
                 alert = source_alert(cfg.host, fresh, fetcher.failures - failures_before, error)
                 if alert:
-                    from .publish import send_alert
+                    try:
+                        from .publish import send_alert
 
-                    send_alert(alert)
+                        send_alert(alert)
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"alert failed: {exc}", file=sys.stderr)
             if batches and rounds >= batches:
                 break
             if fresh_total == 0:
