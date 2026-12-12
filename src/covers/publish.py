@@ -63,6 +63,8 @@ def commit_data(repo: Repo, data: Path) -> str | None:
     finally:
         index.unlink(missing_ok=True)
     tag = time.strftime("data-%Y%m%d-%H%M%S")
+    if tag in repo.tags:
+        tag = f"{tag}-{commit[:7]}"
     repo.create_tag(tag, ref=commit)
     origin = repo.remotes.origin
     origin.push(f"{commit}:main")
@@ -106,18 +108,22 @@ def send_telegram(path: Path, tag: str) -> None:
     asyncio.run(send())
 
 
-def main() -> int:
-    data = Path(os.environ.get("DATA_DIR", "data"))
+def publish(data: Path) -> str | None:
     tag = publish_git()
     if tag is None:
         print("no data changes; nothing to publish", file=sys.stderr)
-        return 0
+        return None
     archive_path = archive(data)
     create_release(tag, archive_path)
     if os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"):
         send_telegram(archive_path, tag)
     else:
         print("telegram credentials not set; skipping upload", file=sys.stderr)
+    return tag
+
+
+def main() -> int:
+    publish(Path(os.environ.get("DATA_DIR", "data")))
     return 0
 
 

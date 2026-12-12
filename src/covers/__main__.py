@@ -48,6 +48,19 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def flush(journal: Journal, books_path: Path, audiobooks_path: Path) -> None:
+    covers = journal.rows()
+    books = [cover for cover in covers if cover.kind == "book"]
+    audiobooks = [cover for cover in covers if cover.kind == "audiobook"]
+    write_tsv(books_path, books)
+    write_tsv(audiobooks_path, audiobooks)
+    checksums = books_path.parent / "SHA256SUMS"
+    checksums.write_text(
+        "".join(f"{sha256(path)}  {path.name}\n" for path in (books_path, audiobooks_path)),
+        encoding="utf-8",
+    )
+
+
 def main() -> int:
     load_env()
     sources = [item.strip() for item in os.environ.get("SOURCES", "").split(",") if item.strip()]
@@ -90,6 +103,12 @@ def main() -> int:
                     file=sys.stderr,
                     flush=True,
                 )
+                if fresh:
+                    flush(journal, books_path, audiobooks_path)
+                    if os.environ.get("PUBLISH") == "1":
+                        from .publish import publish
+
+                        publish(books_path.parent)
             if batches and rounds >= batches:
                 break
             if fresh_total == 0:
@@ -98,18 +117,7 @@ def main() -> int:
                 time.sleep(batch_sleep)
     finally:
         journal.close()
-    covers = journal.rows()
-    books = [cover for cover in covers if cover.kind == "book"]
-    audiobooks = [cover for cover in covers if cover.kind == "audiobook"]
-    write_tsv(books_path, books)
-    write_tsv(audiobooks_path, audiobooks)
-    checksums = books_path.parent / "SHA256SUMS"
-    checksums.write_text(
-        "".join(f"{sha256(path)}  {path.name}\n" for path in (books_path, audiobooks_path)),
-        encoding="utf-8",
-    )
-    print(f"{len(books)} books -> {books_path}")
-    print(f"{len(audiobooks)} audiobooks -> {audiobooks_path}")
+    flush(journal, books_path, audiobooks_path)
     if batches == 0 and fresh_total == 0 and fetcher.failures:
         print("stopped with network failures; rerun to resume", file=sys.stderr)
         return 1
