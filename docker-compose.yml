@@ -1,0 +1,35 @@
+services:
+  crawler:
+    build: .
+    image: covers-crawler
+    env_file: .env
+    environment:
+      HOME: /tmp
+      GIT_SSH_COMMAND: ssh -i /tmp/deploy_key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts
+      GIT_AUTHOR_NAME: covers-bot
+      GIT_AUTHOR_EMAIL: covers-bot@users.noreply.github.com
+      GIT_COMMITTER_NAME: covers-bot
+      GIT_COMMITTER_EMAIL: covers-bot@users.noreply.github.com
+      # sign every commit with the deploy key (git ssh signing)
+      GIT_CONFIG_COUNT: 3
+      GIT_CONFIG_KEY_0: gpg.format
+      GIT_CONFIG_VALUE_0: ssh
+      GIT_CONFIG_KEY_1: user.signingkey
+      GIT_CONFIG_VALUE_1: /tmp/deploy_key.pub
+      GIT_CONFIG_KEY_2: commit.gpgsign
+      GIT_CONFIG_VALUE_2: "true"
+    volumes:
+      - ./data:/app/data
+      - ./.git:/app/.git
+      - ${DEPLOY_KEY_PATH}:/tmp/deploy_key:ro
+      - ${DEPLOY_KEY_PATH}.pub:/tmp/deploy_key.pub:ro
+    restart: on-failure:3
+    mem_limit: 512m
+    cpus: 1.0
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp

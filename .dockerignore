@@ -1,0 +1,47 @@
+# vcs and ci
+.git
+.gitignore
+.github
+
+# secrets and local env
+.env
+.env.*
+*.log
+
+# python runtime junk
+.venv
+__pycache__
+*.py[cod]
+.ruff_cache
+.mypy_cache
+.pytest_cache
+
+# data and generated output
+data
+docs
+
+# tests and dev config
+tests
+checkmake.ini
+ruff.toml
+
+# documentation: every markdown file
+
+**/*.md
+
+# editors and os files
+.idea
+.vscode
+*.iml
+*.swp
+*.swo
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+
+desktop.ini
+$RECYCLE.BIN
+*.lnk
