@@ -11,6 +11,7 @@ HEADER = (
     "description",
     "released",
     "narrator",
+    "genre",
 )
 
 
@@ -29,6 +30,7 @@ class Cover:
     description: str = ""
     released: str = ""
     narrator: str = ""
+    genre: str = ""
 
     def row(self) -> tuple[str, ...]:
         values = (
@@ -41,5 +43,6 @@ class Cover:
             self.description,
             self.released,
             self.narrator,
+            self.genre,
         )
         return tuple(clean(value) for value in values)

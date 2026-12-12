@@ -87,7 +87,8 @@ class SourcesTest(unittest.TestCase):
             '<img src="https://images.test/a.jpg"></a>'
             '<div class="book-title"><a>Title</a></div>'
             '<div class="book-author"><a>Author</a></div>'
-            '<div class="annotation rich-text-content"><p>About it</p></div></div>'
+            '<div class="annotation rich-text-content"><p>About it</p></div>'
+            '<div class="book-genres"><a>Роман</a> / <a>Уся</a> , <a>Боевое фэнтези</a></div></div>'
         )
         fetcher = FakeFetcher({"works.test/work/genre/all/ebook": html})
         covers = list(source_2(fetcher, cfg, 1))
@@ -95,6 +96,7 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].kind, "book")
         self.assertEqual(covers[0].cover_url, "https://images.test/a.jpg")
         self.assertEqual(covers[0].description, "About it")
+        self.assertEqual(covers[0].genre, "Роман, Уся, Боевое фэнтези")
 
     def test_library_list(self):
         cfg = SourceConfig("library_list", "https://library.test")
@@ -116,13 +118,15 @@ class SourcesTest(unittest.TestCase):
                 # absolute keys: a regression back to relative paths would return None
                 "https://fics.test/new_books_2025": '<a href="/book1">',
                 "https://fics.test/book1": "<title>Title / Author</title>"
-                '<img src="/images/fics_covers/1.jpg">',
+                '<img src="/images/fics_covers/1.jpg">'
+                '<div class="title">Жанр:</div><div class="content">ЛитРПГ, Фэнтези</div>',
             }
         )
         covers = list(source_3(fetcher, cfg, 1))
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].author, "Author")
         self.assertEqual(covers[0].cover_url, "https://fics.test/images/fics_covers/1.jpg")
+        self.assertEqual(covers[0].genre, "ЛитРПГ, Фэнтези")
 
     def test_page_budget_skips_done_pages(self):
         cfg = SourceConfig("card_list", "https://cards.test")
@@ -167,6 +171,8 @@ class SourcesTest(unittest.TestCase):
             '<a href="https://ak.test/slug" class="content__article-main-link tap-link">'
             "<h2>Author – Title</h2></a>"
             '<span class="description__article-main ">Short excerpt</span>'
+            '<a href="https://ak.test/section/fantasy/" class="section__title">'
+            "<span>Фантастика, фэнтези</span></a>"
             '<span class="link__action link__action--author">'
             '<svg class="icon icon--performer"></svg><span>'
             '<a href="https://ak.test/performer/Reader/">Reader</a></span></span></div>'
@@ -192,6 +198,7 @@ class SourcesTest(unittest.TestCase):
                 '<meta property="og:image" content="https://img.test/c.jpg">'
                 '<meta property="og:description" content="Blurb">'
                 '<em>Читает:</em> <a href="/author/x">Reader</a>'
+                '<em>Жанр:</em> <a href="/audiobooks/g1-proza">Русская проза</a>'
                 '"uploadDate":"2024-01-02"'
             )
 
@@ -210,6 +217,7 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].description, "Blurb")
         self.assertEqual(covers[0].narrator, "Reader")
         self.assertEqual(covers[0].released, "2024-01-02")
+        self.assertEqual(covers[0].genre, "Русская проза")
 
     def test_online_knigi_listing(self):
         cfg = SourceConfig("ok", "https://ok.test")
@@ -241,6 +249,8 @@ class SourcesTest(unittest.TestCase):
             "</div></a>"
             '<div class="audiobook_title"><a href="https://kv.test/audiobooks/1">Title</a></div>'
             '<div class="audiobook_authors"><a href="https://kv.test/authors/9">Author</a></div>'
+            '<div class="audiobook_genres hide_in_mobile">'
+            '<a href="https://kv.test/genres/897">Боевое фэнтези</a></div>'
             "</div>"
         )
         covers = list(source_8(FakeFetcher({"elements/objects": html}), cfg, 1))

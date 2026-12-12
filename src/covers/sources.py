@@ -34,6 +34,16 @@ def _text(value: str | None) -> str:
     return html_lib.unescape(re.sub(r"<[^>]+>", " ", value or "")).strip()
 
 
+def _genres(*values: str | None) -> str:
+    parts: list[str] = []
+    for value in values:
+        for part in re.split(r"[/,]", _text(value)):
+            part = part.strip()
+            if part and part not in parts:
+                parts.append(part)
+    return ", ".join(parts)
+
+
 def _pages() -> Iterator[int]:
     return count(1)
 
@@ -123,6 +133,7 @@ def source_2(
                 description = _text(
                     _search(chunk, r'class="annotation rich-text-content">(.*?)</div>')
                 )
+                genre = _genres(_search(chunk, r'class="book-genres">(.*?)</div>'))
                 kind = "audiobook" if "/audiobook/" in href else default_kind
                 yield Cover(
                     cfg.host,
@@ -132,6 +143,7 @@ def source_2(
                     cfg.url(href),
                     html_lib.unescape(image),
                     description=description,
+                    genre=genre,
                 )
             if state and cards:
                 state.mark_page(url)
@@ -210,6 +222,9 @@ def source_3(
                     description = _text(
                         _search(book_html, r'<meta name="description" content="([^"]*)"')
                     )
+                    genre = _genres(
+                        _search(book_html, r"Жанр:</div>\s*<div class=\"content\">(.*?)</div>")
+                    )
                     yield Cover(
                         cfg.host,
                         "book",
@@ -218,6 +233,7 @@ def source_3(
                         book_url,
                         cfg.url(image),
                         description=description,
+                        genre=genre,
                     )
                 # a page with failed details stays open so the next run retries them
                 if state and not failed:
@@ -253,6 +269,7 @@ def source_5(
                 _search(chunk, r'class="description__article-main[^"]*">(.*?)</span>')
             )
             narrator = _text(_search(chunk, r"icon--performer.*?<a[^>]*>(.*?)</a>"))
+            genre = _genres(_search(chunk, r'class="section__title".*?<span>(.*?)</span>'))
             yield Cover(
                 cfg.host,
                 "audiobook",
@@ -262,6 +279,7 @@ def source_5(
                 image,
                 description=description,
                 narrator=narrator,
+                genre=genre,
             )
         if state and cards:
             state.mark_page(url)
@@ -296,6 +314,7 @@ def source_6(
         description = _text(_search(html, r'<meta property="og:description" content="([^"]*)"'))
         narrator = _text(_search(html, r"Читает:</em>\s*<a[^>]*>(.*?)</a>"))
         released = _search(html, r'"uploadDate":"([^"]+)"') or ""
+        genre = _genres(*re.findall(r"Жанр:</em>\s*<a[^>]*>(.*?)</a>", html))
         yield Cover(
             cfg.host,
             "audiobook",
@@ -306,6 +325,7 @@ def source_6(
             description=description,
             released=released,
             narrator=narrator,
+            genre=genre,
         )
 
 
@@ -364,11 +384,20 @@ def source_8(
             image = _search(chunk, r"background-image: url\('([^']+)'\)")
             title = _text(_search(chunk, r'class="audiobook_title">\s*<a[^>]*>(.*?)</a>'))
             author = _text(_search(chunk, r'class="audiobook_authors">\s*<a[^>]*>(.*?)</a>'))
+            genre = _genres(_search(chunk, r'class="audiobook_genres[^"]*">(.*?)</div>'))
             if not href or not image or href in seen:
                 continue
             seen.add(href)
             cards += 1
-            yield Cover(cfg.host, "audiobook", title, author, href, html_lib.unescape(image))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                href,
+                html_lib.unescape(image),
+                genre=genre,
+            )
         if state and cards:
             state.mark_page(url)
         if not cards:
