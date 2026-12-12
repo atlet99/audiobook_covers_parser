@@ -15,9 +15,17 @@ BATCH_ITEMS ?= 150
 BATCH_PAGES ?= 15
 BATCH_SLEEP ?= 30
 
+# deploy reuses the local zsh alias `sshm`: host, port, user and keychain entry stay in the shell
+VM_DIR ?= audiobook_covers_parser
+ifneq ($(filter deploy,$(MAKECMDGOALS)),)
+SSHM != zsh -ic 'alias sshm' 2>/dev/null | grep '^sshm=' | sed -e "s/^sshm='//" -e "s/'$$//" -e 's/[$][(]/$&/g'
+KEYCHAIN != zsh -ic 'alias sshm' 2>/dev/null | grep '^sshm=' | sed -n 's/.*sshpass -p "\$$(\(.*\))" ssh.*/\1/p'
+endif
+DEPLOY_FILES := Dockerfile .dockerignore docker-compose.yml requirements.txt src Makefile .env
+
 export PYTHONPATH := src
 
-.PHONY: help all venv browser batch crawl parse test lint site serve clean
+.PHONY: help all venv browser batch crawl parse test lint site serve clean deploy
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -56,6 +64,11 @@ site: ## Unpack archives into jekyll data
 
 serve: site ## Serve the site locally
 	jekyll serve --source docs
+
+deploy: ## Ship the code to the vm and restart the container there
+	@test -n '$(SSHM)' || { echo 'sshm alias not found; define it in zshrc or pass SSHM=... KEYCHAIN=...'; exit 1; }
+	COPYFILE_DISABLE=1 tar czf - $(DEPLOY_FILES) | $(SSHM) 'tar xzf - -C $(VM_DIR) 2>/dev/null; find $(VM_DIR) -name "._*" -delete 2>/dev/null; sed -i "s|^DEPLOY_KEY_PATH=.*|DEPLOY_KEY_PATH=$$HOME/.ssh/acp_deploy|" $(VM_DIR)/.env'
+	printf '%s\n' "$$($(KEYCHAIN))" | $(SSHM) 'sudo -S -p "" bash -c "cd $(VM_DIR) && docker compose build 2>&1 | tail -1 && docker compose up -d 2>&1 | tail -1"'
 
 clean: ## Remove generated artifacts
 	rm -rf docs/_site docs/.jekyll-cache docs/_data
