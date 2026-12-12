@@ -2,7 +2,7 @@ name: Deploy Jekyll site to GitHub Pages
 
 on:
   push:
-    tags: ["data-*"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
