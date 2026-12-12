@@ -27,6 +27,9 @@ class Journal:
                         record["author"],
                         record["page_url"],
                         record["cover_url"],
+                        record.get("description", ""),
+                        record.get("released", ""),
+                        record.get("narrator", ""),
                     )
                     self.covers[(cover.source, cover.page_url)] = cover
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +59,9 @@ class Journal:
                 "author": cover.author,
                 "page_url": cover.page_url,
                 "cover_url": cover.cover_url,
+                "description": cover.description,
+                "released": cover.released,
+                "narrator": cover.narrator,
             }
         )
         return True

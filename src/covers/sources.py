@@ -83,8 +83,15 @@ def source_1(
             persons = art.get("persons") or []
             author = ", ".join(p["full_name"] for p in persons if p.get("full_name"))
             kind = "audiobook" if art.get("art_type") == 1 else "book"
+            released = (art.get("last_released_at") or art.get("date_written_at") or "")[:10]
             yield Cover(
-                cfg.host, kind, art.get("title") or "", author, cfg.url(href), f"{cdn}{image}"
+                cfg.host,
+                kind,
+                art.get("title") or "",
+                author,
+                cfg.url(href),
+                f"{cdn}{image}",
+                released=released,
             )
         if state:
             state.mark_page(url)
@@ -113,6 +120,9 @@ def source_2(
                 cards += 1
                 title = _text(_search(chunk, r'<div class="book-title">\s*<a[^>]*>(.*?)</a>'))
                 author = _text(_search(chunk, r'<div class="book-author">\s*<a[^>]*>(.*?)</a>'))
+                description = _text(
+                    _search(chunk, r'class="annotation rich-text-content">(.*?)</div>')
+                )
                 kind = "audiobook" if "/audiobook/" in href else default_kind
                 yield Cover(
                     cfg.host,
@@ -121,6 +131,7 @@ def source_2(
                     author,
                     cfg.url(href),
                     html_lib.unescape(image),
+                    description=description,
                 )
             if state and cards:
                 state.mark_page(url)
@@ -196,7 +207,18 @@ def source_3(
                         continue
                     title_line = _text(_search(book_html, r"<title>(.*?)</title>"))
                     title, _, author = title_line.partition(" / ")
-                    yield Cover(cfg.host, "book", title, author, book_url, cfg.url(image))
+                    description = _text(
+                        _search(book_html, r'<meta name="description" content="([^"]*)"')
+                    )
+                    yield Cover(
+                        cfg.host,
+                        "book",
+                        title,
+                        author,
+                        book_url,
+                        cfg.url(image),
+                        description=description,
+                    )
                 # a page with failed details stays open so the next run retries them
                 if state and not failed:
                     state.mark_page(page_url)
@@ -227,7 +249,20 @@ def source_5(
             author, _, title = text.partition(" – ")
             if not title:
                 title, author = text, ""
-            yield Cover(cfg.host, "audiobook", title, author, href, image)
+            description = _text(
+                _search(chunk, r'class="description__article-main[^"]*">(.*?)</span>')
+            )
+            narrator = _text(_search(chunk, r"icon--performer.*?<a[^>]*>(.*?)</a>"))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                href,
+                image,
+                description=description,
+                narrator=narrator,
+            )
         if state and cards:
             state.mark_page(url)
         if not cards:
@@ -258,7 +293,20 @@ def source_6(
         if not image or not parts:
             continue
         author = parts[-1] if len(parts) >= 3 else ""
-        yield Cover(cfg.host, "audiobook", parts[0], author, url, image)
+        description = _text(_search(html, r'<meta property="og:description" content="([^"]*)"'))
+        narrator = _text(_search(html, r"Читает:</em>\s*<a[^>]*>(.*?)</a>"))
+        released = _search(html, r'"uploadDate":"([^"]+)"') or ""
+        yield Cover(
+            cfg.host,
+            "audiobook",
+            parts[0],
+            author,
+            url,
+            image,
+            description=description,
+            released=released,
+            narrator=narrator,
+        )
 
 
 def source_7(
