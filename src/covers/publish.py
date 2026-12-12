@@ -1,11 +1,14 @@
 import asyncio
 import os
+import subprocess
 import sys
 import tarfile
 import time
 from pathlib import Path
 
 from git import Repo
+
+DATA_FILES = ("books.tsv.gz", "audiobooks.tsv.gz", "SHA256SUMS")
 
 
 def repo_from_remote(remote: str) -> str:
@@ -16,31 +19,59 @@ def repo_from_remote(remote: str) -> str:
 def archive(data: Path) -> Path:
     path = Path("/tmp") / f"covers-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
     with tarfile.open(path, "w:gz") as tar:
-        for name in ("books.tsv.gz", "audiobooks.tsv.gz", "SHA256SUMS"):
+        for name in DATA_FILES:
             file = data / name
             if file.exists():
                 tar.add(file, arcname=name)
     return path
 
 
-def commit_data(repo: Repo) -> str | None:
-    repo.git.add("data/books.tsv.gz", "data/audiobooks.tsv.gz", "data/SHA256SUMS")
-    if not repo.is_dirty(index=True, working_tree=False):
-        return None
+def commit_data(repo: Repo, data: Path) -> str | None:
+    # build the commit on top of origin/main in a scratch index: the container
+    # worktree is read-only and the vm checkout may be far behind
+    repo.remotes.origin.fetch()
+    base = repo.commit("origin/main")
+    index = Path("/tmp/publish.index")
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+
+    def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", repo.working_dir, *args],
+            env=env,
+            check=check,
+            capture_output=True,
+            text=True,
+        )
+
+    try:
+        run("read-tree", base.hexsha)
+        root = Path(repo.working_dir).resolve()
+        files = [
+            str((data / name).resolve().relative_to(root))
+            for name in DATA_FILES
+            if (data / name).exists()
+        ]
+        run("add", "--", *files)
+        if run("diff", "--cached", "--quiet", base.hexsha, check=False).returncode == 0:
+            return None
+        tree = run("write-tree").stdout.strip()
+        sign = (
+            ["-S"] if run("config", "--get", "user.signingkey", check=False).returncode == 0 else []
+        )
+        message = "[UPD] - update cover index data;"
+        commit = run("commit-tree", *sign, tree, "-p", base.hexsha, "-m", message).stdout.strip()
+    finally:
+        index.unlink(missing_ok=True)
     tag = time.strftime("data-%Y%m%d-%H%M%S")
-    repo.index.commit("[UPD] - update cover index data;")
-    repo.create_tag(tag)
+    repo.create_tag(tag, ref=commit)
+    origin = repo.remotes.origin
+    origin.push(f"{commit}:main")
+    origin.push(tag)
     return tag
 
 
 def publish_git() -> str | None:
-    repo = Repo("/app")
-    tag = commit_data(repo)
-    if tag:
-        origin = repo.remotes.origin
-        origin.push("HEAD:main")
-        origin.push(tag)
-    return tag
+    return commit_data(Repo("/app"), Path(os.environ.get("DATA_DIR", "data")))
 
 
 def create_release(tag: str, path: Path) -> None:
