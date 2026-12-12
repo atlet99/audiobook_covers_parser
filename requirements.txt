@@ -3,5 +3,6 @@ curl_cffi
 ddg
 python-telegram-bot
 ruff
+html5validator
 GitPython
 PyGithub

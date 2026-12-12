@@ -9,6 +9,8 @@ PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 RUFF := $(VENV)/bin/ruff
 CHECKMAKE ?= checkmake
+JEKYLL ?= jekyll
+HTML_DIR ?= /tmp/covers-site
 
 # per batch: new catalogue rows per source, new listing pages per listing, pause between batches
 BATCH_ITEMS ?= 150
@@ -25,7 +27,7 @@ DEPLOY_FILES := Dockerfile .dockerignore docker-compose.yml requirements.txt src
 
 export PYTHONPATH := src
 
-.PHONY: help all venv browser batch crawl parse test lint site serve clean deploy
+.PHONY: help all venv browser batch crawl parse test lint site serve clean deploy check-html
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -61,6 +63,10 @@ site: ## Unpack archives into jekyll data
 	mkdir -p docs/_data
 	gunzip -c data/books.tsv.gz > docs/_data/books.tsv
 	gunzip -c data/audiobooks.tsv.gz > docs/_data/audiobooks.tsv
+
+check-html: site ## Validate the rendered page markup (needs jekyll and java)
+	$(JEKYLL) build --source docs --destination $(HTML_DIR) --quiet
+	$(VENV)/bin/html5validator --root $(HTML_DIR) --show-warnings --ignore-re 'CSS:' 'Unicode Normalization'
 
 serve: site ## Serve the site locally
 	jekyll serve --source docs
