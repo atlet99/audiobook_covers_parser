@@ -1,0 +1,159 @@
+---
+layout: null
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site.title }}</title>
+  <style>
+    body { font: 16px/1.4 system-ui, sans-serif; margin: clamp(1rem, 3vw, 2rem); }
+    h1 { font-size: clamp(1.3rem, 4vw, 2rem); }
+    h2 { font-size: clamp(1.1rem, 3vw, 1.5rem); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(120px, 18vw, 170px), 1fr)); gap: clamp(.75rem, 2vw, 1.5rem); }
+    /* thousands of cards: skip rendering what is off screen */
+    figure { margin: 0; content-visibility: auto; contain-intrinsic-size: auto 320px; }
+    figure[hidden], section[hidden] { display: none; }
+    img { width: 100%; height: auto; display: block; }
+    figcaption { font-size: .85rem; margin-top: .4rem; }
+    .author { color: #444; }
+    .narrator { color: #666; font-size: .8rem; }
+    .desc {
+      color: #555; font-size: .8rem; margin-top: .2rem;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .search {
+      position: sticky; top: 0; z-index: 1; background: Canvas;
+      padding: .6rem 0; display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center;
+    }
+    .search input { font: inherit; padding: .45rem .6rem; width: min(28rem, 100%); }
+    .search .count { color: #555; font-size: .9rem; }
+    .tabs { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .3rem; }
+    .tabs button {
+      font: inherit; padding: .35rem .9rem; min-height: 40px; white-space: nowrap;
+      border: 1px solid #999; border-radius: 999px; background: transparent; color: inherit; cursor: pointer;
+    }
+    .tabs button[aria-pressed="true"] { background: #333; color: #fff; border-color: #333; }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+      .desc { -webkit-line-clamp: 2; }
+      figcaption { font-size: .8rem; }
+    }
+  </style>
+</head>
+<body>
+  <h1>{{ site.title }}</h1>
+
+  <div class="search">
+    <input id="q" type="search" placeholder="Search by title, author or narrator" aria-label="Search by title, author or narrator" autocomplete="off">
+    <span class="count" id="count" aria-live="polite"></span>
+    <nav class="tabs" aria-label="Categories">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="book" aria-pressed="false">Books</button>
+      <button type="button" data-filter="audiobook" aria-pressed="false">Audiobooks</button>
+    </nav>
+  </div>
+
+  <section data-kind="book">
+    <h2>Books ({{ site.data.books | size }})</h2>
+    <div class="grid">
+    {% for row in site.data.books %}
+      <figure>
+        <a href="{{ row.page_url }}">
+          {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
+        </a>
+        <figcaption>
+          <strong>{{ row.title | escape }}</strong>
+          <div class="author">{{ row.author | escape }}</div>
+          {% if row.narrator %}<div class="narrator">Narrated by {{ row.narrator | escape }}</div>{% endif %}
+          {% if row.description %}<div class="desc">{{ row.description | truncatewords: 12 | escape }}</div>{% endif %}
+        </figcaption>
+      </figure>
+    {% endfor %}
+    </div>
+  </section>
+
+  <section data-kind="audiobook">
+    <h2>Audiobooks ({{ site.data.audiobooks | size }})</h2>
+    <div class="grid">
+    {% for row in site.data.audiobooks %}
+      <figure>
+        <a href="{{ row.page_url }}">
+          {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
+        </a>
+        <figcaption>
+          <strong>{{ row.title | escape }}</strong>
+          <div class="author">{{ row.author | escape }}</div>
+          {% if row.narrator %}<div class="narrator">Narrated by {{ row.narrator | escape }}</div>{% endif %}
+          {% if row.description %}<div class="desc">{{ row.description | truncatewords: 12 | escape }}</div>{% endif %}
+        </figcaption>
+      </figure>
+    {% endfor %}
+    </div>
+  </section>
+
+<script>
+(() => {
+  const normalize = (value) => value.toLowerCase().replaceAll("ё", "е");
+  const figures = [...document.querySelectorAll("figure")].map((el) => {
+    const caption = el.querySelector("figcaption");
+    const parts = [
+      caption.querySelector("strong"),
+      caption.querySelector(".author"),
+      caption.querySelector(".narrator"),
+    ].filter(Boolean);
+    return {
+      el,
+      kind: el.closest("section").dataset.kind,
+      text: normalize(parts.map((part) => part.textContent).join(" ")),
+      hidden: false,
+    };
+  });
+  const input = document.getElementById("q");
+  const count = document.getElementById("count");
+  const tabs = [...document.querySelectorAll(".tabs button")];
+  const sections = [...document.querySelectorAll("section")];
+  const totals = { all: figures.length };
+  for (const item of figures) totals[item.kind] = (totals[item.kind] || 0) + 1;
+  let kind = "all";
+  const apply = () => {
+    const tokens = normalize(input.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const item of figures) {
+      const match =
+        (kind === "all" || item.kind === kind) &&
+        tokens.every((token) => item.text.includes(token));
+      if (match) shown += 1;
+      if (match === item.hidden) {
+        item.el.hidden = !match;
+        item.hidden = !match;
+      }
+    }
+    for (const section of sections) {
+      section.hidden = kind !== "all" && section.dataset.kind !== kind;
+    }
+    count.textContent = tokens.length || kind !== "all" ? `${shown} of ${totals[kind]}` : "";
+  };
+  for (const button of tabs) {
+    button.addEventListener("click", () => {
+      kind = button.dataset.filter;
+      for (const other of tabs) other.setAttribute("aria-pressed", String(other === button));
+      apply();
+    });
+  }
+  let timer;
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(apply, 150);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      input.value = "";
+      apply();
+    }
+  });
+})();
+</script>
+</body>
+</html>
