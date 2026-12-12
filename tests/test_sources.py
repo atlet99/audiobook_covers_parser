@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from covers.sources import (
@@ -46,16 +47,34 @@ class FakeState:
 class SourcesTest(unittest.TestCase):
     def test_card_list(self):
         cfg = SourceConfig("card_list", "https://cards.test")
-        html = (
-            '<a data-testid="art__cover" href="/book/a/t-1/">'
-            '<img src="https://images.test/pub/c/cover_h400/1"/></a>'
-            '<a data-testid="art__title">Title</a>'
-            '<a data-testid="art__authorName--link">Author</a>'
+        body = json.dumps(
+            {
+                "payload": {
+                    "data": [
+                        {
+                            "title": "Title",
+                            "url": "/book/a/t-1/",
+                            "cover_url": "/pub/c/cover/1.jpg",
+                            "art_type": 0,
+                            "persons": [{"full_name": "Author"}],
+                        },
+                        {
+                            "title": "Audio",
+                            "url": "/audiobook/a/x-2/",
+                            "cover_url": "/pub/c/cover/2.png",
+                            "art_type": 1,
+                            "persons": [{"full_name": "A One"}, {"full_name": "B Two"}],
+                        },
+                    ]
+                }
+            }
         )
-        covers = list(source_1(FakeFetcher({"cards.test/books": html}), cfg, 1))
-        self.assertEqual(len(covers), 1)
-        self.assertEqual(covers[0].source, "cards.test")
-        self.assertEqual(covers[0].cover_url, "https://images.test/pub/c/cover_h400/1")
+        covers = list(source_1(FakeFetcher({"foundation/api/arts": body}), cfg, 1))
+        self.assertEqual(len(covers), 2)
+        self.assertEqual(covers[0].kind, "book")
+        self.assertEqual(covers[1].kind, "audiobook")
+        self.assertEqual(covers[1].author, "A One, B Two")
+        self.assertEqual(covers[0].cover_url, "https://cdn.cards.test/pub/c/cover/1.jpg")
         self.assertEqual(covers[0].page_url, "https://cards.test/book/a/t-1/")
 
     def test_works_list(self):
@@ -103,25 +122,35 @@ class SourcesTest(unittest.TestCase):
 
     def test_page_budget_skips_done_pages(self):
         cfg = SourceConfig("card_list", "https://cards.test")
-        html = (
-            '<a data-testid="art__cover" href="/book/a/t-1/">'
-            '<img src="https://images.test/pub/c/cover_h400/1"/></a>'
+        body = json.dumps(
+            {
+                "payload": {
+                    "data": [
+                        {
+                            "title": "T",
+                            "url": "/book/a/t-1/",
+                            "cover_url": "/c/1.jpg",
+                            "art_type": 0,
+                            "persons": [],
+                        }
+                    ]
+                }
+            }
         )
         requested = []
 
         class Recorder(FakeFetcher):
-            def many(self, urls):
-                for url in urls:
-                    requested.append(url)
-                    yield url, self.get(url)
+            def get(self, url):
+                requested.append(url)
+                return body
 
-        state = FakeState({"https://cards.test/books/?page=1"})
-        covers = list(source_1(Recorder({"cards.test/books": html}), cfg, 1, state))
-        self.assertEqual(len(covers), 1)
-        self.assertEqual(requested[0], "https://cards.test/books/?page=2")
-        self.assertNotIn("https://cards.test/books/?page=1", requested)
-        # a page that yields nothing new must stay unmarked, or the tail loops forever
-        self.assertNotIn("https://cards.test/audiobooks/?page=1", state.marked)
+        state = FakeState({"https://api.cards.test/foundation/api/arts?limit=100&o=new&offset=100"})
+        covers = list(source_1(Recorder({}), cfg, 2, state))
+        self.assertEqual(len(covers), 2)
+        self.assertEqual([url.rsplit("=", 1)[-1] for url in requested], ["0", "200"])
+        self.assertIn(
+            "https://api.cards.test/foundation/api/arts?limit=100&o=new&offset=0", state.marked
+        )
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")

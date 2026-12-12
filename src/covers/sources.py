@@ -1,4 +1,5 @@
 import html as html_lib
+import json
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -48,33 +49,45 @@ def source_1(
     max_pages: int,
     state: Journal | None = None,
 ) -> Iterator[Cover]:
-    seen: set[str] = set()
-    for section in ("books", "audiobooks"):
-        duplicate_pages = 0
-        urls = (cfg.url(f"/{section}/?page={page}") for page in _pages())
-        for url, html in fetcher.many(_todo(urls, state, max_pages)):
-            if not html:
-                break
-            cards = 0
-            for chunk in html.split('data-testid="art__cover"')[1:]:
-                href = _search(chunk, r'href="([^"]+)"')
-                image = _search(chunk, r'src="(https?://[^"]+/pub/c/[^"]+)"')
-                if not href or not image or href in seen:
-                    continue
-                seen.add(href)
-                cards += 1
-                title = _text(_search(chunk, r'data-testid="art__title"[^>]*>(.*?)</a>'))
-                author = _text(
-                    _search(chunk, r'data-testid="art__authorName--link"[^>]*>(.*?)</a>')
-                )
-                kind = "audiobook" if "/audiobook/" in href else "book"
-                yield Cover(cfg.host, kind, title, author, cfg.url(href), image)
-            duplicate_pages = duplicate_pages + 1 if not cards else 0
-            if state and cards:
-                state.mark_page(url)
-            # ponytail: listings repeat pages near the catalog end; two repeats mean stop
-            if duplicate_pages >= 2:
-                break
+    # ponytail: the site ignores ?page= and serves one repeated shelf; the public
+    # API windows ~20k arts by offset, which is the whole reachable catalogue
+    api = f"https://api.{cfg.host}/foundation/api/arts?limit=100&o=new&offset="
+    cdn = f"https://cdn.{cfg.host}"
+    offset = 0
+    fetched = 0
+    while offset <= 20000:
+        url = f"{api}{offset}"
+        # offset 0 is refetched every run: new arts arrive at the head and shift the rest
+        if offset and state and state.is_done(url):
+            offset += 100
+            continue
+        if max_pages and fetched >= max_pages:
+            return
+        body = fetcher.get(url)
+        if not body:
+            break
+        fetched += 1
+        try:
+            page = json.loads(body)
+        except ValueError:
+            break
+        arts = (page.get("payload") or {}).get("data") or []
+        if not arts:
+            break
+        for art in arts:
+            href = art.get("url")
+            image = art.get("cover_url")
+            if not href or not image:
+                continue
+            persons = art.get("persons") or []
+            author = ", ".join(p["full_name"] for p in persons if p.get("full_name"))
+            kind = "audiobook" if art.get("art_type") == 1 else "book"
+            yield Cover(
+                cfg.host, kind, art.get("title") or "", author, cfg.url(href), f"{cdn}{image}"
+            )
+        if state:
+            state.mark_page(url)
+        offset += 100
 
 
 def source_2(
