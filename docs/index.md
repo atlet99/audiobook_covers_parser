@@ -10,9 +10,16 @@ layout: null
   <style>
     body { font: 16px/1.4 system-ui, sans-serif; margin: 2rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.5rem; }
-    figure { margin: 0; }
+    /* thousands of cards: skip rendering what is off screen */
+    figure { margin: 0; content-visibility: auto; contain-intrinsic-size: auto 320px; }
     img { width: 100%; height: auto; display: block; }
     figcaption { font-size: .85rem; margin-top: .4rem; }
+    .author { color: #444; }
+    .narrator { color: #666; font-size: .8rem; }
+    .desc {
+      color: #555; font-size: .8rem; margin-top: .2rem;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
   </style>
 </head>
 <body>
@@ -23,9 +30,14 @@ layout: null
   {% for row in site.data.books %}
     <figure>
       <a href="{{ row.page_url }}">
-        {% if row.cover_url %}<img loading="lazy" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
+        {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
       </a>
-      <figcaption><strong>{{ row.title | escape }}</strong><br>{{ row.author | escape }}</figcaption>
+      <figcaption>
+        <strong>{{ row.title | escape }}</strong>
+        <div class="author">{{ row.author | escape }}</div>
+        {% if row.narrator %}<div class="narrator">Narrated by {{ row.narrator | escape }}</div>{% endif %}
+        {% if row.description %}<div class="desc">{{ row.description | truncatewords: 12 | escape }}</div>{% endif %}
+      </figcaption>
     </figure>
   {% endfor %}
   </div>
@@ -35,9 +47,14 @@ layout: null
   {% for row in site.data.audiobooks %}
     <figure>
       <a href="{{ row.page_url }}">
-        {% if row.cover_url %}<img loading="lazy" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
+        {% if row.cover_url %}<img loading="lazy" decoding="async" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
       </a>
-      <figcaption><strong>{{ row.title | escape }}</strong><br>{{ row.author | escape }}</figcaption>
+      <figcaption>
+        <strong>{{ row.title | escape }}</strong>
+        <div class="author">{{ row.author | escape }}</div>
+        {% if row.narrator %}<div class="narrator">Narrated by {{ row.narrator | escape }}</div>{% endif %}
+        {% if row.description %}<div class="desc">{{ row.description | truncatewords: 12 | escape }}</div>{% endif %}
+      </figcaption>
     </figure>
   {% endfor %}
   </div>
