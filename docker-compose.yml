@@ -5,6 +5,7 @@ services:
     env_file: .env
     environment:
       HOME: /tmp
+      PUBLISH: "1"
       GIT_SSH_COMMAND: ssh -i /tmp/deploy_key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts
       GIT_AUTHOR_NAME: covers-bot
       GIT_AUTHOR_EMAIL: covers-bot@users.noreply.github.com
