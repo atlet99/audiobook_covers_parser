@@ -54,6 +54,13 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def source_alert(host: str, fresh: int, failed: int, error: str) -> str | None:
+    if not failed and not error:
+        return None
+    detail = error or f"{failed} network failures"
+    return f"{host}: {detail} (kept {fresh} new rows); crawl continues"
+
+
 def flush(journal: Journal, books_path: Path, audiobooks_path: Path) -> None:
     covers = journal.rows()
     books = [cover for cover in covers if cover.kind == "book"]
@@ -111,11 +118,18 @@ def main() -> int:
                     print(f"skip source without adapter or URL: {source_id}", file=sys.stderr)
                     continue
                 fresh = 0
-                for cover in adapter(fetcher, cfg, max_pages, journal):
-                    if journal.add(cover):
-                        fresh += 1
-                        if max_items and fresh >= max_items:
-                            break
+                error = ""
+                failures_before = fetcher.failures
+                try:
+                    for cover in adapter(fetcher, cfg, max_pages, journal):
+                        if journal.add(cover):
+                            fresh += 1
+                            if max_items and fresh >= max_items:
+                                break
+                except Exception as exc:  # noqa: BLE001
+                    # one broken source must never stop the others
+                    error = f"{type(exc).__name__}: {exc}"
+                    print(f"{cfg.host}: {error}", file=sys.stderr)
                 fresh_total += fresh
                 print(
                     f"{cfg.host}: +{fresh} (total {len(journal.covers)})",
@@ -123,6 +137,11 @@ def main() -> int:
                     flush=True,
                 )
                 save()
+                alert = source_alert(cfg.host, fresh, fetcher.failures - failures_before, error)
+                if alert:
+                    from .publish import send_alert
+
+                    send_alert(alert)
             if batches and rounds >= batches:
                 break
             if fresh_total == 0:

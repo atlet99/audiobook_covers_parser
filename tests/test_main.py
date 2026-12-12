@@ -4,9 +4,24 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from covers.__main__ import flush
+from covers.__main__ import flush, source_alert
 from covers.model import Cover
 from covers.state import Journal
+
+
+class AlertTest(unittest.TestCase):
+    def test_quiet_when_source_is_healthy(self):
+        self.assertIsNone(source_alert("a.test", 3, 0, ""))
+
+    def test_network_failures(self):
+        text = source_alert("a.test", 3, 2, "")
+        self.assertIn("a.test", text)
+        self.assertIn("2 network failures", text)
+        self.assertIn("continues", text)
+
+    def test_exception_wins_over_failures(self):
+        text = source_alert("a.test", 0, 1, "ValueError: boom")
+        self.assertIn("ValueError: boom", text)
 
 
 class FlushTest(unittest.TestCase):
