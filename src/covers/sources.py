@@ -414,6 +414,71 @@ def source_8(
         offset += 100
 
 
+def source_9(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (cfg.url("/new/" if page == 1 else f"/new/?page={page}") for page in _pages())
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split('<div class="bookitem">')[1:]:
+            href = _search(chunk, r'class="bookitem_cover" href="([^"]+)"')
+            image = _search(chunk, r'class="bookitem_cover_img" src="([^"]+)"')
+            if not href or not image or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            title = _text(_search(chunk, r'class="bookitem_name">\s*(.*?)</a>'))
+            author = _text(_search(chunk, r'class="bookitem_author"[^>]*>.*?<a[^>]*>(.*?)</a>'))
+            yield Cover(cfg.host, "audiobook", title, author, cfg.url(href), image)
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
+def source_17(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (cfg.url("/" if page == 1 else f"/page/{page}/") for page in _pages())
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split('class="short-item bookitem"')[1:]:
+            href = _search(chunk, r'class="short-img img-fit" href="([^"]+)"')
+            image = _search(chunk, r'class="xfieldimage cover[^"]*"[^>]*data-src="([^"]+)"')
+            if not href or not image or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            title = _text(_search(chunk, r'class="bookitem_name">\s*(.*?)</a>'))
+            author = _text(_search(chunk, r"icon_author.*?<a[^>]*>(.*?)</a>"))
+            genre = _genres(_search(chunk, r'class="bookitem_genre">(.*?)</div>'))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                href,
+                cfg.url(image),
+                genre=genre,
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
 ADAPTERS = {
     "source_1": source_1,
     "source_2": source_2,
@@ -423,4 +488,6 @@ ADAPTERS = {
     "source_6": source_6,
     "source_7": source_7,
     "source_8": source_8,
+    "source_9": source_9,
+    "source_17": source_17,
 }

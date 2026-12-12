@@ -11,6 +11,8 @@ from covers.sources import (
     source_6,
     source_7,
     source_8,
+    source_9,
+    source_17,
 )
 
 
@@ -159,6 +161,38 @@ class SourcesTest(unittest.TestCase):
         self.assertIn(
             "https://api.cards.test/foundation/api/arts?limit=100&o=new&offset=0", state.marked
         )
+
+    def test_knigavuhe_listing(self):
+        cfg = SourceConfig("kv", "https://kv.test")
+        html = (
+            '<div class="bookitem">'
+            '<a class="bookitem_cover" href="/book/one/">'
+            '<img class="bookitem_cover_img" src="https://img.test/1.jpg"></a>'
+            '<div class="bookitem_name"><a href="/book/one/" class="bookitem_name">Title</a>'
+            '<span class="bookitem_author"><span class="bookitem_author_label">avtor</span>'
+            '<a href="/author/x/">Author</a></span></div></div>'
+        )
+        covers = list(source_9(FakeFetcher({"kv.test/new/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].page_url, "https://kv.test/book/one/")
+
+    def test_audiokniga_life_listing(self):
+        cfg = SourceConfig("al", "https://al.test")
+        html = (
+            '<div class="short-item bookitem">'
+            '<a class="short-img img-fit" href="https://al.test/f/1-book.html">'
+            '<img class="xfieldimage cover lazy-loaded" data-src="/uploads/1.webp"></a>'
+            '<div class="bookitem_name"><a class="bookitem_name">Title</a></div>'
+            '<div class="bookitem_genre"><a href="/f/">Fantasy</a></div>'
+            '<div class="bookitem_meta_block icon_author"><div class="bookitem_meta_link">'
+            '<a href="/a/1/">Author</a></div></div></div>'
+        )
+        covers = list(source_17(FakeFetcher({"al.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].genre, "Fantasy")
+        self.assertEqual(covers[0].cover_url, "https://al.test/uploads/1.webp")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")
