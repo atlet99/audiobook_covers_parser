@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import os
 import sys
+import time
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -55,29 +56,46 @@ def main() -> int:
         return 1
     max_pages = int(os.environ.get("MAX_PAGES", "0"))
     max_items = int(os.environ.get("MAX_ITEMS", "0"))
+    # BATCHES=0 runs round after round until a round brings nothing new
+    batches = int(os.environ.get("BATCHES", "1"))
+    batch_sleep = float(os.environ.get("BATCH_SLEEP", "0"))
     delay = float(os.environ.get("REQUEST_DELAY", "1"))
     workers = int(os.environ.get("WORKERS", "2"))
     books_path = Path(os.environ.get("OUT_BOOKS", "data/books.tsv.gz"))
     audiobooks_path = Path(os.environ.get("OUT_AUDIOBOOKS", "data/audiobooks.tsv.gz"))
     journal = Journal(Path(os.environ.get("JOURNAL", "data/journal.jsonl")))
     fetcher = Fetcher(delay, workers)
+    rounds = 0
+    fresh_total = 0
     try:
-        for source_id in sources:
-            adapter = ADAPTERS.get(source_id.lower())
-            cfg = source_config(source_id.lower())
-            if adapter is None or cfg is None:
-                print(f"skip source without adapter or SOURCE_*_URL: {source_id}", file=sys.stderr)
-                continue
-            before = len(journal.covers)
-            for cover in adapter(fetcher, cfg, max_pages, max_items, journal):
-                if journal.add(cover) and len(journal.covers) % 200 == 0:
-                    print(f"{len(journal.covers)} rows", flush=True)
-            fresh = len(journal.covers) - before
-            print(
-                f"{cfg.host}: +{fresh} (total {len(journal.covers)})",
-                file=sys.stderr,
-                flush=True,
-            )
+        while batches == 0 or rounds < batches:
+            rounds += 1
+            fetcher.failures = 0
+            fresh_total = 0
+            for source_id in sources:
+                adapter = ADAPTERS.get(source_id.lower())
+                cfg = source_config(source_id.lower())
+                if adapter is None or cfg is None:
+                    print(f"skip source without adapter or URL: {source_id}", file=sys.stderr)
+                    continue
+                fresh = 0
+                for cover in adapter(fetcher, cfg, max_pages, journal):
+                    if journal.add(cover):
+                        fresh += 1
+                        if max_items and fresh >= max_items:
+                            break
+                fresh_total += fresh
+                print(
+                    f"{cfg.host}: +{fresh} (total {len(journal.covers)})",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            if batches and rounds >= batches:
+                break
+            if fresh_total == 0:
+                break
+            if batch_sleep:
+                time.sleep(batch_sleep)
     finally:
         journal.close()
     covers = journal.rows()
@@ -92,6 +110,9 @@ def main() -> int:
     )
     print(f"{len(books)} books -> {books_path}")
     print(f"{len(audiobooks)} audiobooks -> {audiobooks_path}")
+    if batches == 0 and fresh_total == 0 and fetcher.failures:
+        print("stopped with network failures; rerun to resume", file=sys.stderr)
+        return 1
     return 0
 
 

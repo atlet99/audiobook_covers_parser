@@ -1,6 +1,16 @@
 import unittest
 
-from covers.sources import SourceConfig, source_1, source_2, source_3, source_4
+from covers.sources import (
+    SourceConfig,
+    source_1,
+    source_2,
+    source_3,
+    source_4,
+    source_5,
+    source_6,
+    source_7,
+    source_8,
+)
 
 
 class FakeFetcher:
@@ -17,6 +27,22 @@ class FakeFetcher:
         yield from ((url, self.get(url)) for url in urls)
 
 
+class FakeState:
+    def __init__(self, done=()):
+        self.done = set(done)
+        self.marked = []
+
+    def is_done(self, url):
+        return url in self.done
+
+    def mark_page(self, url):
+        self.done.add(url)
+        self.marked.append(url)
+
+    def has_cover(self, source, url):
+        return False
+
+
 class SourcesTest(unittest.TestCase):
     def test_card_list(self):
         cfg = SourceConfig("card_list", "https://cards.test")
@@ -26,7 +52,7 @@ class SourcesTest(unittest.TestCase):
             '<a data-testid="art__title">Title</a>'
             '<a data-testid="art__authorName--link">Author</a>'
         )
-        covers = list(source_1(FakeFetcher({"cards.test/books": html}), cfg, 1, 0))
+        covers = list(source_1(FakeFetcher({"cards.test/books": html}), cfg, 1))
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].source, "cards.test")
         self.assertEqual(covers[0].cover_url, "https://images.test/pub/c/cover_h400/1")
@@ -42,7 +68,7 @@ class SourcesTest(unittest.TestCase):
             '<div class="book-author"><a>Author</a></div></div>'
         )
         fetcher = FakeFetcher({"works.test/work/genre/all/ebook": html})
-        covers = list(source_2(fetcher, cfg, 1, 0))
+        covers = list(source_2(fetcher, cfg, 1))
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].kind, "book")
         self.assertEqual(covers[0].cover_url, "https://images.test/a.jpg")
@@ -55,7 +81,7 @@ class SourcesTest(unittest.TestCase):
             '<img src="https://images.test/books/covers/220/1.jpg" '
             'alt="Книга «Title» - Author читать онлайн."></a></div>'
         )
-        covers = list(source_4(FakeFetcher({"library.test/ru/top/all": html}), cfg, 1, 0))
+        covers = list(source_4(FakeFetcher({"library.test/ru/top/all": html}), cfg, 1))
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].title, "Title")
         self.assertEqual(covers[0].author, "Author")
@@ -70,10 +96,117 @@ class SourcesTest(unittest.TestCase):
                 '<img src="/images/fics_covers/1.jpg">',
             }
         )
-        covers = list(source_3(fetcher, cfg, 1, 0))
+        covers = list(source_3(fetcher, cfg, 1))
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].author, "Author")
         self.assertEqual(covers[0].cover_url, "https://fics.test/images/fics_covers/1.jpg")
+
+    def test_page_budget_skips_done_pages(self):
+        cfg = SourceConfig("card_list", "https://cards.test")
+        html = (
+            '<a data-testid="art__cover" href="/book/a/t-1/">'
+            '<img src="https://images.test/pub/c/cover_h400/1"/></a>'
+        )
+        requested = []
+
+        class Recorder(FakeFetcher):
+            def many(self, urls):
+                for url in urls:
+                    requested.append(url)
+                    yield url, self.get(url)
+
+        state = FakeState({"https://cards.test/books/?page=1"})
+        covers = list(source_1(Recorder({"cards.test/books": html}), cfg, 1, state))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(requested[0], "https://cards.test/books/?page=2")
+        self.assertNotIn("https://cards.test/books/?page=1", requested)
+        # a page that yields nothing new must stay unmarked, or the tail loops forever
+        self.assertNotIn("https://cards.test/audiobooks/?page=1", state.marked)
+
+    def test_akniga_listing(self):
+        cfg = SourceConfig("ak", "https://ak.test")
+        html = (
+            '<div class="content__main__articles--item">'
+            '<div class="article--cover">'
+            '<a href="https://ak.test/slug">'
+            '<img src="https://ak.test/uploads/media/topic/1_252x350crop.jpg" '
+            'class=" topic js-topic" alt="Author – Title"></a></div>'
+            '<a href="https://ak.test/slug" class="content__article-main-link tap-link">'
+            "<h2>Author – Title</h2></a></div>"
+        )
+        covers = list(source_5(FakeFetcher({"ak.test/index": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(
+            covers[0].cover_url, "https://ak.test/uploads/media/topic/1_252x350crop.jpg"
+        )
+
+    def test_patephone_sitemap(self):
+        cfg = SourceConfig("pt", "https://pt.test")
+        sitemap = (
+            "<urlset><url><loc>https://pt.test/audiobook/a1</loc></url>"
+            "<url><loc>https://pt.test/audiobook/a2</loc></url></urlset>"
+        )
+
+        def page(title):
+            return (
+                f'<meta property="og:title" content="{title} — аудиокнига — Author">'
+                '<meta property="og:image" content="https://img.test/c.jpg">'
+            )
+
+        fetcher = FakeFetcher(
+            {
+                "pt.test/sitemap-audiobooks.xml": sitemap,
+                "/audiobook/a1": page("Title One"),
+                "/audiobook/a2": page("Title Two"),
+            }
+        )
+        covers = list(source_6(fetcher, cfg, 0))
+        self.assertEqual(len(covers), 2)
+        self.assertEqual(covers[0].title, "Title One")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://img.test/c.jpg")
+
+    def test_online_knigi_listing(self):
+        cfg = SourceConfig("ok", "https://ok.test")
+        html = (
+            '<div class="b-showshort">'
+            '<div class="b-showshort__cover">'
+            '<a class="b-showshort__cover_link" href="https://audio.ok.test/1-slug">'
+            '<img class="b-showshort__cover_image" title="Слушать" '
+            'src="/images/audiobooks/1/a.jpg" style="width:190px;"></a></div>'
+            '<div class="b-showshort__title">'
+            '<a class="b-showshort__title_link" href="https://audio.ok.test/1-slug">Title</a></div>'
+            '<div class="b-showshort__data"><i class="fas fa-user"></i> Автор: '
+            '<a href="https://authors.ok.test/x">Author</a></div></div>'
+        )
+        covers = list(source_7(FakeFetcher({"ok.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].page_url, "https://audio.ok.test/1-slug")
+        self.assertEqual(covers[0].cover_url, "https://ok.test/images/audiobooks/1/a.jpg")
+
+    def test_knigavsluh_api(self):
+        cfg = SourceConfig("kv", "https://kv.test")
+        html = (
+            '<div data-object-type="Audiobook" data-object-id="1">'
+            '<a href="https://kv.test/audiobooks/1">'
+            '<div class="object_pic" style="background-image: url('
+            "'https://data.kv.test/covers/1/a.jpg?width=400&amp;height=400');\">"
+            "</div></a>"
+            '<div class="audiobook_title"><a href="https://kv.test/audiobooks/1">Title</a></div>'
+            '<div class="audiobook_authors"><a href="https://kv.test/authors/9">Author</a></div>'
+            "</div>"
+        )
+        covers = list(source_8(FakeFetcher({"elements/objects": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(
+            covers[0].cover_url, "https://data.kv.test/covers/1/a.jpg?width=400&height=400"
+        )
 
 
 if __name__ == "__main__":

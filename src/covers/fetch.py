@@ -29,6 +29,7 @@ class Fetcher:
     def __init__(self, delay: float = 1.0, workers: int = 1):
         self.limiter = RateLimiter(delay)
         self.workers = max(1, workers)
+        self.failures = 0
         self._local = threading.local()
 
     @property
@@ -64,6 +65,7 @@ class Fetcher:
                     return html
             time.sleep(self.limiter.interval * (attempt + 1))
         print(f"fetch {url}: giving up", file=sys.stderr)
+        self.failures += 1
         return None
 
     def many(self, urls: Iterable[str]) -> Iterator[tuple[str, str | None]]:
@@ -86,6 +88,10 @@ class Fetcher:
     @staticmethod
     def _browser(url: str) -> str | None:
         try:
+            from camoufox.pkgman import camoufox_path
+
+            # raises CamoufoxNotInstalled without downloading the ~1.3GB build
+            camoufox_path(download_if_missing=False)
             from camoufox.sync_api import Camoufox
 
             with Camoufox(headless=True) as browser:
