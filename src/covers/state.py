@@ -48,9 +48,22 @@ class Journal:
 
     def add(self, cover: Cover) -> bool:
         key = (cover.source, cover.page_url)
-        if key in self.covers:
+        old = self.covers.get(key)
+        if old is not None:
+            # a re-parse may know fields the first parse did not; fill the gaps
+            merged = False
+            for field in ("title", "author", "description", "released", "narrator", "genre"):
+                if not getattr(old, field) and getattr(cover, field):
+                    setattr(old, field, getattr(cover, field))
+                    merged = True
+            if merged:
+                self._write_cover(old)
             return False
         self.covers[key] = cover
+        self._write_cover(cover)
+        return True
+
+    def _write_cover(self, cover: Cover) -> None:
         self._write(
             {
                 "k": "cover",
@@ -66,7 +79,6 @@ class Journal:
                 "genre": cover.genre,
             }
         )
-        return True
 
     def rows(self) -> list[Cover]:
         return list(self.covers.values())

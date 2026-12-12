@@ -1,5 +1,6 @@
 import html as html_lib
 import json
+import os
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -48,8 +49,16 @@ def _pages() -> Iterator[int]:
     return count(1)
 
 
+def _refresh() -> bool:
+    # re-parse finished pages to backfill fields added after the first crawl
+    return os.environ.get("REFRESH") == "1"
+
+
 def _todo(urls: Iterable[str], state: Journal | None, max_pages: int) -> Iterator[str]:
     # the budget counts pages that still need fetching, so every run advances
+    if _refresh():
+        yield from islice(urls, max_pages or None)
+        return
     fresh = (url for url in urls if state is None or not state.is_done(url))
     yield from islice(fresh, max_pages or None)
 
@@ -209,7 +218,7 @@ def source_3(
                     break
                 seen.update(paths)
                 book_urls = [cfg.url(path) for path in paths]
-                if state:
+                if state and not _refresh():
                     book_urls = [url for url in book_urls if not state.has_cover(cfg.host, url)]
                 failed = 0
                 for book_url, book_html in fetcher.many(book_urls):
@@ -300,7 +309,7 @@ def source_6(
     if not xml:
         return
     urls = re.findall(r"<loc>(https?://[^<]+/audiobook/[^<]+)</loc>", xml)
-    if state:
+    if state and not _refresh():
         urls = [url for url in urls if not state.has_cover(cfg.host, url)]
     for url, html in fetcher.many(dict.fromkeys(urls)):
         if not html:

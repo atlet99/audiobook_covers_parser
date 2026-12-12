@@ -26,6 +26,29 @@ class JournalTest(unittest.TestCase):
             self.assertTrue(journal.has_cover("a.example", "https://a.example/1"))
             journal.close()
 
+    def test_merge_fills_missing_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "journal.jsonl"
+            journal = Journal(path)
+            journal.add(make_cover())
+            richer = Cover(
+                "a.example",
+                "book",
+                "T",
+                "A",
+                "https://a.example/1",
+                "https://a.example/1.jpg",
+                genre="Фэнтези",
+                narrator="Reader",
+            )
+            self.assertFalse(journal.add(richer))
+            self.assertEqual(journal.rows()[0].genre, "Фэнтези")
+            journal.close()
+
+            journal = Journal(path)
+            self.assertEqual(journal.rows()[0].narrator, "Reader")
+            journal.close()
+
     def test_torn_line_after_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "journal.jsonl"

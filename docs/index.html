@@ -63,20 +63,24 @@ layout: null
       <button type="button" data-filter="book" aria-pressed="false">Books</button>
       <button type="button" data-filter="audiobook" aria-pressed="false">Audiobooks</button>
     </nav>
-    <select id="genre" aria-label="Filter by genre">
-      <option value="">All genres</option>
-      {%- assign all_rows = site.data.books | concat: site.data.audiobooks -%}
-      {%- assign genre_words = "" | split: "" -%}
-      {%- for row in all_rows -%}
-        {%- assign parts = row.genre | split: ", " -%}
-        {%- for part in parts -%}
-          {%- assign genre_words = genre_words | push: part -%}
-        {%- endfor -%}
+    {%- assign all_rows = site.data.books | concat: site.data.audiobooks -%}
+    {%- assign genre_words = "" | split: "" -%}
+    {%- for row in all_rows -%}
+      {%- assign parts = row.genre | split: ", " -%}
+      {%- for part in parts -%}
+        {%- if part != "" -%}{%- assign genre_words = genre_words | push: part -%}{%- endif -%}
       {%- endfor -%}
-      {%- assign genres = genre_words | uniq | sort -%}
-      {%- for genre in genres %}
+    {%- endfor -%}
+    {%- assign genres = genre_words | uniq | sort -%}
+    {%- assign top_genres = genres | slice: 0, 30 -%}
+    <select id="genre" aria-label="Filter by genre" data-top="{{ top_genres | join: '|' | escape }}">
+      <option value="">All genres</option>
+      {%- for genre in top_genres %}
       <option value="{{ genre | escape }}">{{ genre | escape }}</option>
       {%- endfor %}
+      {%- if genres.size > top_genres.size %}
+      <option value="__other__">Other ({{ genres.size | minus: top_genres.size }})</option>
+      {%- endif %}
     </select>
   </div>
 
@@ -143,6 +147,7 @@ layout: null
   const count = document.getElementById("count");
   const tabs = [...document.querySelectorAll(".tabs button")];
   const genreSelect = document.getElementById("genre");
+  const topGenres = (genreSelect.dataset.top || "").split("|").map(normalize).filter(Boolean);
   const sections = [...document.querySelectorAll("section")];
   const totals = { all: figures.length };
   for (const item of figures) totals[item.kind] = (totals[item.kind] || 0) + 1;
@@ -150,11 +155,16 @@ layout: null
   const apply = () => {
     const tokens = normalize(input.value).split(/\s+/).filter(Boolean);
     const genre = normalize(genreSelect.value);
+    const genreMatch = (item) => {
+      if (!genre) return true;
+      if (genre === "__other__") return !item.genres.some((g) => topGenres.includes(g));
+      return item.genres.includes(genre);
+    };
     let shown = 0;
     for (const item of figures) {
       const match =
         (kind === "all" || item.kind === kind) &&
-        (!genre || item.genres.includes(genre)) &&
+        genreMatch(item) &&
         tokens.every((token) => item.text.includes(token));
       if (match) shown += 1;
       if (match === item.hidden) {
