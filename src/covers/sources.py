@@ -3,6 +3,7 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import date
 from itertools import count, islice
 from urllib.parse import quote, urljoin, urlparse
 
@@ -164,7 +165,7 @@ def source_3(
 ) -> Iterator[Cover]:
     seen: set[str] = set()
     fetched = 0
-    for year in range(2025, 2008, -1):
+    for year in range(date.today().year, 2008, -1):
         page = 1
         while True:
             suffix = f"?page={page}" if page > 1 else ""
@@ -187,16 +188,17 @@ def source_3(
                 book_urls = [cfg.url(path) for path in paths]
                 if state:
                     book_urls = [url for url in book_urls if not state.has_cover(cfg.host, url)]
+                failed = 0
                 for book_url, book_html in fetcher.many(book_urls):
-                    if not book_html:
-                        continue
-                    image = _search(book_html, r'<img src="(/images/fics_covers/[^"]+)"')
+                    image = _search(book_html or "", r'<img src="(/images/fics_covers/[^"]+)"')
                     if not image:
+                        failed += 1
                         continue
                     title_line = _text(_search(book_html, r"<title>(.*?)</title>"))
                     title, _, author = title_line.partition(" / ")
                     yield Cover(cfg.host, "book", title, author, book_url, cfg.url(image))
-                if state:
+                # a page with failed details stays open so the next run retries them
+                if state and not failed:
                     state.mark_page(page_url)
             page += 1
 
@@ -238,10 +240,9 @@ def source_6(
     max_pages: int,
     state: Journal | None = None,
 ) -> Iterator[Cover]:
-    # ponytail: the listing has no pagination, the sitemap is the catalogue
+    # ponytail: the listing has no pagination, the sitemap is the catalogue;
+    # it is re-read every run (one request) and details are skipped via has_cover
     sitemap_url = cfg.url("/sitemap-audiobooks.xml")
-    if state and state.is_done(sitemap_url):
-        return
     xml = fetcher.get(sitemap_url)
     if not xml:
         return
