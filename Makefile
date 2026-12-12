@@ -26,10 +26,12 @@ lint:
 
 site:
 	mkdir -p docs/_data
-	gunzip -c data/covers.tsv.gz > docs/_data/covers.tsv
+	gunzip -c data/books.tsv.gz > docs/_data/books.tsv
+	gunzip -c data/audiobooks.tsv.gz > docs/_data/audiobooks.tsv
 
 serve: site
 	jekyll serve --source docs
 
 clean:
-	rm -rf docs/_site docs/.jekyll-cache docs/_data/covers.tsv data/covers.tsv.gz
+	rm -rf docs/_site docs/.jekyll-cache docs/_data \
+		data/journal.jsonl data/books.tsv.gz data/audiobooks.tsv.gz data/SHA256SUMS

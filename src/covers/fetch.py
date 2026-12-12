@@ -1,3 +1,4 @@
+import random
 import sys
 import threading
 import time
@@ -9,9 +10,24 @@ from itertools import islice
 from curl_cffi import requests
 
 
+class RateLimiter:
+    # Global minimum interval between request starts across all threads.
+    def __init__(self, interval: float, jitter: float = 0.25):
+        self.interval = max(interval, 0.0)
+        self.jitter = jitter
+        self._next_slot = 0.0
+        self._lock = threading.Lock()
+
+    def wait(self) -> None:
+        with self._lock:
+            slot = max(time.monotonic(), self._next_slot)
+            self._next_slot = slot + self.interval * (1.0 + random.uniform(0.0, self.jitter))
+        time.sleep(max(0.0, slot - time.monotonic()))
+
+
 class Fetcher:
     def __init__(self, delay: float = 1.0, workers: int = 1):
-        self.delay = delay
+        self.limiter = RateLimiter(delay)
         self.workers = max(1, workers)
         self._local = threading.local()
 
@@ -23,19 +39,30 @@ class Fetcher:
 
     def get(self, url: str, retries: int = 3) -> str | None:
         for attempt in range(retries):
+            self.limiter.wait()
             try:
                 response = self.session.get(url, timeout=30)
-                if response.status_code == 200:
-                    time.sleep(self.delay)
-                    return response.text
-                if response.status_code in {403, 429, 503}:
-                    html = self._browser(url)
-                    if html:
-                        time.sleep(self.delay)
-                        return html
             except Exception as error:  # noqa: BLE001
                 print(f"fetch {url}: {error}", file=sys.stderr)
-            time.sleep(self.delay * (attempt + 1))
+                time.sleep(self.limiter.interval * (attempt + 1))
+                continue
+            if response.status_code == 200:
+                return response.text
+            if response.status_code == 429:
+                retry_after = response.headers.get("Retry-After") or ""
+                pause = (
+                    float(retry_after)
+                    if retry_after.isdigit()
+                    else self.limiter.interval * 2 ** (attempt + 1)
+                )
+                print(f"rate limited on {url}, sleeping {pause:.1f}s", file=sys.stderr)
+                time.sleep(pause)
+                continue
+            if response.status_code in {403, 503}:
+                html = self._browser(url)
+                if html:
+                    return html
+            time.sleep(self.limiter.interval * (attempt + 1))
         print(f"fetch {url}: giving up", file=sys.stderr)
         return None
 

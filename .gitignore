@@ -223,6 +223,9 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Generated site data
-docs/_data/covers.tsv
+docs/_data/books.tsv
+docs/_data/audiobooks.tsv
+data/journal.jsonl
+data/SHA256SUMS
 docs/_site/
 docs/.jekyll-cache/

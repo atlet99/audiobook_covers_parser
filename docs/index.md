@@ -17,17 +17,27 @@ layout: null
 </head>
 <body>
   <h1>{{ site.title }}</h1>
-  <p>{{ site.data.covers | size }} entries</p>
+
+  <h2>Books ({{ site.data.books | size }})</h2>
   <div class="grid">
-  {% for row in site.data.covers %}
+  {% for row in site.data.books %}
     <figure>
       <a href="{{ row.page_url }}">
         {% if row.cover_url %}<img loading="lazy" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
       </a>
-      <figcaption>
-        <strong>{{ row.title | escape }}</strong><br>
-        {{ row.author | escape }} · {{ row.kind }}
-      </figcaption>
+      <figcaption><strong>{{ row.title | escape }}</strong><br>{{ row.author | escape }}</figcaption>
+    </figure>
+  {% endfor %}
+  </div>
+
+  <h2>Audiobooks ({{ site.data.audiobooks | size }})</h2>
+  <div class="grid">
+  {% for row in site.data.audiobooks %}
+    <figure>
+      <a href="{{ row.page_url }}">
+        {% if row.cover_url %}<img loading="lazy" src="{{ row.cover_url }}" alt="{{ row.title | escape }}">{% endif %}
+      </a>
+      <figcaption><strong>{{ row.title | escape }}</strong><br>{{ row.author | escape }}</figcaption>
     </figure>
   {% endfor %}
   </div>
