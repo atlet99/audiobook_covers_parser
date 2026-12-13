@@ -216,24 +216,32 @@ class Fetcher:
                 page.goto(url, wait_until="domcontentloaded", timeout=60_000)
                 clicks = 0
                 for _ in range(50):
-                    title = page.title().lower()
-                    if "moment" not in title and "момент" not in title:
-                        break
-                    # the widget lives in a closed shadow root / churning frame:
-                    # no DOM selector reaches its checkbox, pixels do
-                    shot = _find_checkbox(page.screenshot())
-                    if shot and clicks < 5:
-                        scale = page.evaluate("window.innerWidth") / shot[2]
-                        clicks += 1
-                        _human_click(page, shot[0] * scale, shot[1] * scale)
-                    else:
-                        page.mouse.move(random.randint(80, 900), random.randint(80, 600))
+                    try:
+                        title = page.title().lower()
+                        if "moment" not in title and "момент" not in title:
+                            break
+                        # the widget lives in a closed shadow root / churning
+                        # frame: no DOM selector reaches it, pixels do
+                        shot = _find_checkbox(page.screenshot())
+                        if shot and clicks < 5:
+                            scale = page.evaluate("window.innerWidth") / shot[2]
+                            clicks += 1
+                            _human_click(page, shot[0] * scale, shot[1] * scale)
+                        else:
+                            page.mouse.move(random.randint(80, 900), random.randint(80, 600))
+                    except Exception:  # noqa: BLE001 - page churning under the challenge
+                        pass
                     page.wait_for_timeout(3000)
                 btn = page.query_selector("#bgc")
                 if btn:
                     btn.click()
                     page.wait_for_timeout(5000)
-                return page.content(), page.context.cookies()
+                for _ in range(5):
+                    try:
+                        return page.content(), page.context.cookies()
+                    except Exception:  # noqa: BLE001 - still navigating after the gate
+                        page.wait_for_timeout(2000)
+                return None, []
         except Exception as error:  # noqa: BLE001
             print(f"browser {url}: {error}", file=sys.stderr)
             return None, []
