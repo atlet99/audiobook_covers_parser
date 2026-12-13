@@ -28,8 +28,8 @@ services:
       - ${DEPLOY_KEY_PATH}:/tmp/deploy_key:ro
       - ${DEPLOY_KEY_PATH}.pub:/tmp/deploy_key.pub:ro
     restart: on-failure:3
-    mem_limit: 1100m
-    memswap_limit: 1400m
+    mem_limit: 1400m
+    memswap_limit: 1600m
     cpus: 1.0
     cap_drop:
       - ALL
