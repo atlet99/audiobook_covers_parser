@@ -12,6 +12,7 @@ from covers.sources import (
     source_7,
     source_8,
     source_9,
+    source_14,
     source_15,
     source_17,
     source_19,
@@ -316,6 +317,20 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].narrator, "Reader")
         self.assertEqual(covers[0].genre, "Фэнтези")
         self.assertEqual(covers[0].description, "Blurb")
+
+    def test_aldebaran_listing(self):
+        cfg = SourceConfig("ad", "https://ad.test")
+        html = (
+            '<div class="BookCardItem_bookCard__w9cPK">'
+            '<a class="BookCardItem_bookCard__imgLink__y" title="t" href="/author/a/audio_b/">'
+            '<img loading="lazy" src="/covers/1.jpg" class="BookCardItem_bookCard__img__z"/></a>'
+            '<a class="BookCardItem_bookCard__title__w" href="/author/a/audio_b/">Title</a>'
+            '<time dateTime="2025-07-24T05:24:12">24.07.2025</time></div>'
+        )
+        covers = list(source_14(FakeFetcher({"ad.test/audioknigi/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].released, "2025-07-24")
+        self.assertEqual(covers[0].cover_url, "https://ad.test/covers/1.jpg")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")

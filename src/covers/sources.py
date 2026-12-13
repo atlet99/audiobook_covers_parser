@@ -726,6 +726,49 @@ def source_28(
             break
 
 
+def source_14(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (
+        cfg.url("/audioknigi/" if page == 1 else f"/audioknigi/pagenum-{page}/")
+        for page in _pages()
+    )
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split("BookCardItem_bookCard__w9cPK")[1:]:
+            href = _search(
+                chunk, r'BookCardItem_bookCard__imgLink[^"]*" title="[^"]*" href="([^"]+)"'
+            )
+            image = _search(chunk, r'<img[^>]*src="([^"]+)"')
+            title = _text(
+                _search(chunk, r'BookCardItem_bookCard__title[^"]*" href="[^"]*">(.*?)</a>')
+            )
+            if not href or not image or not title or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            released = _search(chunk, r'dateTime="([0-9-]{10})') or ""
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                "",
+                cfg.url(href),
+                cfg.url(image),
+                released=released,
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
 ADAPTERS = {
     "source_1": source_1,
     "source_2": source_2,
@@ -744,4 +787,5 @@ ADAPTERS = {
     "source_26": source_26,
     "source_27": source_27,
     "source_28": source_28,
+    "source_14": source_14,
 }
