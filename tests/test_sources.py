@@ -16,6 +16,7 @@ from covers.sources import (
     source_15,
     source_17,
     source_19,
+    source_20,
     source_21,
     source_24,
     source_26,
@@ -331,6 +332,21 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].released, "2025-07-24")
         self.assertEqual(covers[0].cover_url, "https://ad.test/covers/1.jpg")
+
+    def test_libraudio_detail(self):
+        cfg = SourceConfig("lb", "https://lb.test")
+        fetcher = FakeFetcher(
+            {
+                "/book/one": '<meta property="og:image" content="https://img.test/1.jpg">'
+                '<meta property="og:title" content="Title — Author">',
+                "lb.test/": '<li><a href="/book/one">Title</a>',
+            }
+        )
+        covers = list(source_20(fetcher, cfg, 0))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://img.test/1.jpg")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")

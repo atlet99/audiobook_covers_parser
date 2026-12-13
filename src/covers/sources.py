@@ -769,6 +769,33 @@ def source_14(
             break
 
 
+def source_20(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    # ponytail: the list has no covers, each detail page carries og:image
+    listing = fetcher.get(cfg.url("/"))
+    if not listing:
+        return
+    links = dict.fromkeys(re.findall(r'<li><a href="(/book/[^"]+)">', listing))
+    urls = [cfg.url(href) for href in links]
+    if state and not _refresh():
+        urls = [url for url in urls if not state.has_cover(cfg.host, url)]
+    for url, html in fetcher.many(urls):
+        if not html:
+            continue
+        image = _search(html, r'<meta property="og:image" content="([^"]+)"')
+        line = _text(_search(html, r'<meta property="og:title" content="([^"]+)"'))
+        if not image or not line:
+            continue
+        title, _, author = line.partition(" — ")
+        if not title:
+            title, author = line, ""
+        yield Cover(cfg.host, "audiobook", title, author, url, image)
+
+
 ADAPTERS = {
     "source_1": source_1,
     "source_2": source_2,
@@ -788,4 +815,5 @@ ADAPTERS = {
     "source_27": source_27,
     "source_28": source_28,
     "source_14": source_14,
+    "source_20": source_20,
 }
