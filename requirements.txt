@@ -1,5 +1,6 @@
 camoufox
 curl_cffi
+Pillow
 ddg
 python-telegram-bot
 ruff
