@@ -33,11 +33,12 @@ def _find_checkbox(png: bytes) -> tuple[int, int, int] | None:
     im = Image.open(io.BytesIO(png)).convert("L")
     width, height = im.size
     px = im.load()
+    bg = px[5, 5]  # widget border is near-bg gray on either color scheme
     rows: list[tuple[int, int]] = []
     for y in range(height):
         run = best = start = best_start = 0
         for x in range(width):
-            if px[x, y] > 150:
+            if abs(px[x, y] - bg) > 25:
                 if run == 0:
                     start = x
                 run += 1
