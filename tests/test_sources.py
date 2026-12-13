@@ -12,6 +12,7 @@ from covers.sources import (
     source_7,
     source_8,
     source_9,
+    source_12,
     source_14,
     source_15,
     source_17,
@@ -385,6 +386,22 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].title, "Title")
         self.assertEqual(covers[0].narrator, "Reader")
         self.assertEqual(covers[0].cover_url, "https://img.test/1.jpg")
+
+    def test_yandex_books_listing(self):
+        cfg = SourceConfig("yb", "https://yb.test")
+        html = (
+            '<div data-test-id="CONTENT_PREVIEW">'
+            '<img style="background-image:url(&quot;https://img.test/c.jpg?x=1&quot;)">'
+            '<a title="Author" data-test-id="CONTENT_AUTHOR_AUTHOR_NAME" href="/authors/a">'
+            "Author</a>"
+            '<a class="x" href="/audiobooks/slug-1">'
+            '<span data-test-id="CONTENT_PREVIEW_TITLE">Title</span></a></div>'
+        )
+        covers = list(source_12(FakeFetcher({"yb.test/audiobooks": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://img.test/c.jpg?x=1")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")
