@@ -83,6 +83,8 @@ class Fetcher:
         self.workers = max(1, workers)
         self.failures = 0
         self._local = threading.local()
+        # one browser at a time: two Firefoxes side by side blow the memory cap
+        self._browser_lock = threading.Lock()
 
     @property
     def session(self) -> requests.Session:
@@ -176,6 +178,10 @@ class Fetcher:
         return False
 
     def _browser(self, url: str) -> tuple[str | None, list[dict]]:
+        with self._browser_lock:
+            return self._browser_locked(url)
+
+    def _browser_locked(self, url: str) -> tuple[str | None, list[dict]]:
         try:
             from camoufox.pkgman import camoufox_path
 

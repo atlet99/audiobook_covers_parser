@@ -5,6 +5,9 @@ services:
     env_file: .env
     environment:
       HOME: /tmp
+      # camoufox binary was fetched into the image under the build user's cache;
+      # point the runtime there despite HOME=/tmp (browser fallback needs it)
+      XDG_CACHE_HOME: /home/app/.cache
       PUBLISH: "1"
       GIT_SSH_COMMAND: ssh -i /tmp/deploy_key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts
       GIT_AUTHOR_NAME: covers-bot
@@ -25,7 +28,8 @@ services:
       - ${DEPLOY_KEY_PATH}:/tmp/deploy_key:ro
       - ${DEPLOY_KEY_PATH}.pub:/tmp/deploy_key.pub:ro
     restart: on-failure:3
-    mem_limit: 512m
+    mem_limit: 1100m
+    memswap_limit: 1400m
     cpus: 1.0
     cap_drop:
       - ALL
