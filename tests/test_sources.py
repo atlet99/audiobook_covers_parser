@@ -12,7 +12,11 @@ from covers.sources import (
     source_7,
     source_8,
     source_9,
+    source_15,
     source_17,
+    source_19,
+    source_21,
+    source_24,
 )
 
 
@@ -193,6 +197,66 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].genre, "Fantasy")
         self.assertEqual(covers[0].cover_url, "https://al.test/uploads/1.webp")
+
+    def test_bibe_listing(self):
+        cfg = SourceConfig("bb", "https://bb.test")
+        html = (
+            '<h2 class="nazvanieknigi"><a href="https://bb.test/post-1/" rel="bookmark" '
+            'title="x">Author - Title</a></h2>'
+            '<div class="entry-thumb"><a href="https://bb.test/post-1/">'
+            '<img src="https://bb.test/1.jpg"></a></div>'
+        )
+        covers = list(source_15(FakeFetcher({"bb.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+
+    def test_uknig_listing(self):
+        cfg = SourceConfig("uk", "https://uk.test")
+        html = (
+            '<div class="book-item panel panel-default"><div class="panel-body">'
+            '<a class="download" href="https://uk.test/books/1" title="x">'
+            '<img class="cover" data-original="https://uk.test/covers/1.jpg" src="/p.jpg"></a>'
+            '<div class="book-title-line"><a class="book-title" href="https://uk.test/books/1">'
+            "Title</a></div>"
+            '<a href="https://uk.test/authors/writer">Author</a>'
+            "</div></div>"
+        )
+        covers = list(source_19(FakeFetcher({"uk.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].author, "Author")
+
+    def test_knigiaudio_listing(self):
+        cfg = SourceConfig("ka", "https://ka.test")
+        html = (
+            '<div class="album-item"><a class="album-in" href="https://ka.test/1-book">'
+            '<div class="album-img"><img class="xfieldimage poster" data-src="/uploads/1.webp">'
+            '</div><div class="album-subtitle">Title</div></a></div>'
+        )
+        covers = list(source_21(FakeFetcher({"ka.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].cover_url, "https://ka.test/uploads/1.webp")
+
+    def test_aknigi24_listing(self):
+        cfg = SourceConfig("a24", "https://a24.test")
+        html = (
+            '<div class="card h-100 d-flex flex-column">'
+            '<a href="https://a24.test/book/1"><div class="book-cover">'
+            '<img src="https://a24.test/c/1.jpg" alt="Title">'
+            '<span class="cover-badge" title="Year"><i class="bi bi-calendar3"></i>'
+            "2026</span></div></a>"
+            '<div class="card-body"><h5 class="card-title mb-0">'
+            '<a href="https://a24.test/book/1">Title</a></h5>'
+            '<p class="mb-1"><strong>Автор:</strong> <a href="/author/x">Author</a></p>'
+            '<p class="mb-1"><strong>Исполнитель:</strong> <a href="/reader/y">Reader</a></p>'
+            '<p class="mb-1"><strong>Жанр:</strong> <a href="/genre/z">Fantasy</a></p>'
+            "</div></div>"
+        )
+        covers = list(source_24(FakeFetcher({"a24.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].narrator, "Reader")
+        self.assertEqual(covers[0].released, "2026")
+        self.assertEqual(covers[0].genre, "Fantasy")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")
