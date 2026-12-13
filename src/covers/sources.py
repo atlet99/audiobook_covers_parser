@@ -796,6 +796,57 @@ def source_20(
         yield Cover(cfg.host, "audiobook", title, author, url, image)
 
 
+def source_25(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (
+        cfg.url("/catalog/books/audio/" if page == 1 else f"/catalog/books/audio/?page={page}")
+        for page in _pages()
+    )
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        raw = _search(html, r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>')
+        try:
+            books = json.loads(raw or "")["props"]["initialProps"]["pageProps"]["books"]
+        except (ValueError, KeyError, TypeError):
+            break
+        if not books:
+            break
+        links = [cfg.url(book["absolute_url"]) for book in books if book.get("absolute_url")]
+        cards = 0
+        for book, book_url in zip(books, links, strict=False):
+            if book_url in seen:
+                continue
+            page_html = fetcher.get(book_url)
+            image = _search(page_html or "", r'og:image" content="([^"]+)"')
+            if not image:
+                continue
+            seen.add(book_url)
+            cards += 1
+            actor = book.get("main_actor") or {}
+            narrator = _text(actor.get("cover_name") or "") if isinstance(actor, dict) else ""
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                _text(book.get("name") or ""),
+                _text(book.get("authors_names") or ""),
+                book_url,
+                image,
+                description=_text(book.get("annotation_short") or ""),
+                narrator=narrator,
+                genre=_genres(book.get("genres_names") or ""),
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
 ADAPTERS = {
     "source_1": source_1,
     "source_2": source_2,
@@ -816,4 +867,5 @@ ADAPTERS = {
     "source_28": source_28,
     "source_14": source_14,
     "source_20": source_20,
+    "source_25": source_25,
 }

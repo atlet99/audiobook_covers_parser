@@ -19,6 +19,7 @@ from covers.sources import (
     source_20,
     source_21,
     source_24,
+    source_25,
     source_26,
     source_27,
     source_28,
@@ -346,6 +347,43 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].title, "Title")
         self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://img.test/1.jpg")
+
+    def test_mybook_listing(self):
+        cfg = SourceConfig("mb", "https://mb.test")
+        payload = {
+            "props": {
+                "initialProps": {
+                    "pageProps": {
+                        "books": [
+                            {
+                                "absolute_url": "/author/a/b/",
+                                "name": "Title",
+                                "authors_names": "Author",
+                                "main_actor": {"cover_name": "Reader"},
+                                "genres_names": "Fantasy",
+                                "annotation_short": "Blurb",
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+        listing = (
+            '<script id="__NEXT_DATA__" type="application/json">'
+            + json.dumps(payload, ensure_ascii=False)
+            + "</script>"
+        )
+        fetcher = FakeFetcher(
+            {
+                "/author/a/b/": '<meta property="og:image" content="https://img.test/1.jpg">',
+                "mb.test/": listing,
+            }
+        )
+        covers = list(source_25(fetcher, cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].narrator, "Reader")
         self.assertEqual(covers[0].cover_url, "https://img.test/1.jpg")
 
     def test_akniga_listing(self):
