@@ -1017,38 +1017,6 @@ def source_16(
         )
 
 
-def source_18(
-    fetcher: Fetcher,
-    cfg: SourceConfig,
-    max_pages: int,
-    state: Journal | None = None,
-) -> Iterator[Cover]:
-    # same DLE template as source_22; Cloudflare clears via the browser fallback,
-    # whose cookies the fetcher then reuses over plain HTTP
-    seen: set[str] = set()
-    urls = (cfg.url("/" if page == 1 else f"/page/{page}/") for page in _pages())
-    for url, html in fetcher.many(_todo(urls, state, max_pages)):
-        if not html:
-            break
-        cards = 0
-        for chunk in html.split('class="th-item">')[1:]:
-            href = _search(chunk, r'class="th-in[^"]*" href="([^"]+)"')
-            image = _search(chunk, r'<img src="([^"]+)"')
-            line = _text(_search(chunk, r'class="th-title[^"]*">(.*?)</div>'))
-            if not href or not image or not line or href in seen:
-                continue
-            seen.add(href)
-            cards += 1
-            title, _, author = line.partition(" - ")
-            if not author:
-                title, author = line, ""
-            yield Cover(cfg.host, "audiobook", title, author, href, cfg.url(image))
-        if state and cards:
-            state.mark_page(url)
-        if not cards:
-            break
-
-
 def source_22(
     fetcher: Fetcher,
     cfg: SourceConfig,
@@ -1139,6 +1107,5 @@ ADAPTERS = {
     "source_13": source_13,
     "source_16": source_16,
     "source_22": source_22,
-    "source_18": source_18,
     "source_23": source_23,
 }
