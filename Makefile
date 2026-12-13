@@ -74,7 +74,7 @@ serve: site ## Serve the site locally
 deploy: ## Ship the code to the vm and restart the container there
 	@test -n '$(SSHM)' || { echo 'sshm alias not found; define it in zshrc or pass SSHM=... KEYCHAIN=...'; exit 1; }
 	COPYFILE_DISABLE=1 tar czf - $(DEPLOY_FILES) | $(SSHM) 'tar xzf - -C $(VM_DIR) 2>/dev/null; find $(VM_DIR) -name "._*" -delete 2>/dev/null; sed -i "s|^DEPLOY_KEY_PATH=.*|DEPLOY_KEY_PATH=$$HOME/.ssh/acp_deploy|" $(VM_DIR)/.env'
-	printf '%s\n' "$$($(KEYCHAIN))" | $(SSHM) 'sudo -S -p "" bash -c "cd $(VM_DIR) && docker compose build 2>&1 | tail -1 && docker compose up -d --force-recreate 2>&1 | tail -1"'
+	printf '%s\n' "$$($(KEYCHAIN))" | $(SSHM) 'sudo -S -p "" bash -o pipefail -c "cd $(VM_DIR) && docker compose build 2>&1 | tail -5 && docker compose up -d --force-recreate 2>&1 | tail -1"'
 
 clean: ## Remove generated artifacts
 	rm -rf docs/_site docs/.jekyll-cache docs/_data
