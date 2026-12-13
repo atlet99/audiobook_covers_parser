@@ -21,10 +21,16 @@ COPY Makefile ./
 
 RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /app
-USER app
 
 # the patched Firefox build behind the browser fallback (~1.3GB, fetched once
-# at build time so runtime never downloads it)
-RUN camoufox fetch
+# at build time so runtime never downloads it); fetch needs root (the fpgen
+# model lands in site-packages), then hand the cache to the runtime user
+RUN camoufox fetch \
+    && mkdir -p /home/app/.cache \
+    && mv /root/.cache/camoufox /home/app/.cache/camoufox \
+    && chown -R app:app /home/app/.cache \
+    && chmod -R a+rX /usr/local/lib/python3.13/site-packages/fpgen
+
+USER app
 
 CMD ["sh", "-c", "python -m covers && python -m covers.publish"]
