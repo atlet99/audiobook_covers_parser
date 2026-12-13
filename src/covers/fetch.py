@@ -1,4 +1,5 @@
 import random
+import re
 import sys
 import threading
 import time
@@ -6,6 +7,7 @@ from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from itertools import islice
+from urllib.parse import urljoin
 
 from curl_cffi import requests
 
@@ -40,6 +42,7 @@ class Fetcher:
 
     def get(self, url: str, retries: int = 3) -> str | None:
         browser_tried = False
+        solved = False
         for attempt in range(retries):
             self.limiter.wait()
             try:
@@ -51,6 +54,9 @@ class Fetcher:
                 time.sleep(self.limiter.interval * (attempt + 1))
                 continue
             if response.status_code == 200:
+                if not solved and self._solve_js(url, response.text):
+                    solved = True
+                    continue
                 return response.text
             if response.status_code == 429:
                 retry_after = response.headers.get("Retry-After") or ""
@@ -91,6 +97,27 @@ class Fetcher:
                 if next_url is not None:
                     window.append((next_url, pool.submit(self.get, next_url)))
                 yield url, future.result()
+
+    def _solve_js(self, url: str, text: str) -> bool:
+        # ponytail: two JS gates solved over plain HTTP, no browser needed: a page
+        # that sets document.cookie and reloads, and the __bgate "click" gate whose
+        # token is the hex-xor of two strings embedded in the page
+        try:
+            cookie = re.search(r"document\.cookie\s*=\s*'([^=;']+)=([^']+)'", text)
+            if cookie:
+                self.session.cookies.set(cookie.group(1), cookie.group(2))
+                return True
+            gate = re.search(r'm="([0-9a-f]+)",\s*x="([0-9a-f]+)"', text)
+            if gate and "__bgate.gif" in text:
+                left, right = gate.groups()
+                token = "".join(
+                    format(int(a, 16) ^ int(b, 16), "x") for a, b in zip(left, right, strict=True)
+                )
+                self.session.get(urljoin(url, f"/__bgate.gif?k={token}"), timeout=30)
+                return True
+        except Exception as error:  # noqa: BLE001
+            print(f"js challenge {url}: {error}", file=sys.stderr)
+        return False
 
     @staticmethod
     def _browser(url: str) -> str | None:

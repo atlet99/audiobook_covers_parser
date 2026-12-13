@@ -12,13 +12,19 @@ from covers.sources import (
     source_7,
     source_8,
     source_9,
+    source_10,
+    source_11,
     source_12,
+    source_13,
     source_14,
     source_15,
+    source_16,
     source_17,
     source_19,
     source_20,
     source_21,
+    source_22,
+    source_23,
     source_24,
     source_25,
     source_26,
@@ -402,6 +408,90 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].title, "Title")
         self.assertEqual(covers[0].author, "Author")
         self.assertEqual(covers[0].cover_url, "https://img.test/c.jpg?x=1")
+
+    def test_litmarket_listing(self):
+        cfg = SourceConfig("lm", "https://lm.test")
+        html = (
+            '<div class="item" data-book-id="1"><div class="card-title">'
+            '<a href="https://lm.test/books/t-1">Title</a></div>'
+            '<a itemprop="author" href="/a1">Author</a>'
+            '<img class="img bookCardSkeleton" src="https://img.test/1.jpg"></div>'
+        )
+        covers = list(source_10(FakeFetcher({"lm.test/books/audiobooks": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://img.test/1.jpg")
+
+    def test_izib_listing(self):
+        cfg = SourceConfig("iz", "https://iz.test")
+        html = (
+            '<div class="_ccb9b7"><div class="_680f12"><a href="/genre1">Genre</a></div>'
+            '<a class="_bce453" href="/art1"><img class="_76d12c" '
+            'src="https://img.test/1.jpg"></a>'
+            '<div class="_3dc935"><a href="/art1">Title</a></div>'
+            '<a href="/author1">Author</a><a href="/reader1">Reader</a>'
+            '<div class="_b1f6b9">Blurb</div></div>'
+        )
+        covers = list(source_11(FakeFetcher({"iz.test/?p=1": html, "iz.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].narrator, "Reader")
+        self.assertEqual(covers[0].genre, "Genre")
+
+    def test_audioknigivse_listing(self):
+        cfg = SourceConfig("akv", "https://akv.test")
+        html = (
+            '<div class="short-item"><div class="short-head">'
+            '<h3><a class="short-link nowrap" href="https://akv.test/b/1.html">T / A</a>'
+            '</h3></div><div class="short-img"><a href="x">'
+            '<img src="/uploads/1.jpg" alt="Title / Author"></a>'
+            '<div class="sres-date">Fantasy</div></div></div>'
+        )
+        covers = list(source_13(FakeFetcher({"akv.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://akv.test/uploads/1.jpg")
+        self.assertEqual(covers[0].genre, "Fantasy")
+
+    def test_radiopotok_stations(self):
+        cfg = SourceConfig("rp", "https://rp.test")
+        html = (
+            '<button class="radio-card" data-id="721" aria-label="Включить Радио Книга">'
+            '<img src="https://rp.test/f/station/256/721.png" alt="Логотип Радио Книга">'
+            "</button>"
+        )
+        covers = list(source_16(FakeFetcher({"rp.test/audiobooks": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Радио Книга")
+        self.assertEqual(covers[0].page_url, "https://rp.test/audiobooks#721")
+
+    def test_audio_biblioteka_listing(self):
+        cfg = SourceConfig("ab", "https://ab.test")
+        html = (
+            '<div class="th-item"><a class="th-in fx-col" href="https://ab.test/b/1.html">'
+            '<div class="th-title fx-last">Title - Author</div>'
+            '<img src="/uploads/1.jpg" alt="Title - Author"></a></div>'
+        )
+        covers = list(source_22(FakeFetcher({"ab.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://ab.test/uploads/1.jpg")
+
+    def test_booksaudio_listing(self):
+        cfg = SourceConfig("ba", "https://ba.test")
+        html = (
+            '<div class="thumb"><div class="th-in">'
+            '<a class="th-img img-resp-vert" href="https://ba.test/b/1.html">'
+            '<img src="/uploads/1.jpg" alt="Title - Author - seo tail">'
+            "</a></div></div>"
+        )
+        covers = list(source_23(FakeFetcher({"ba.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")
