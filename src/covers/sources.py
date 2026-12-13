@@ -607,6 +607,125 @@ def source_24(
             break
 
 
+def source_26(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (cfg.url("/" if page == 1 else f"/?p={page}") for page in _pages())
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split('<div class="_aab9b7')[1:]:
+            href = _search(chunk, r'class="_bce453" href="([^"]+)"')
+            image = _search(chunk, r'class="_76d12c" src="([^"]+)"')
+            title = _text(_search(chunk, r'class="_3dc935">(.*?)</a>'))
+            if not href or not image or not title or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            author = _text(_search(chunk, r"Автор:</span>\s*<a[^>]*>(.*?)</a>"))
+            narrator = _text(_search(chunk, r"Читает:</span>\s*<a[^>]*>(.*?)</a>"))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                cfg.url(href),
+                image,
+                narrator=narrator,
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
+def source_27(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (cfg.url("/" if page == 1 else f"/page/{page}/") for page in _pages())
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split('<article class="card d-flex">')[1:]:
+            href = _search(chunk, r'class="card__img[^"]*" href="([^"]+)"')
+            image = _search(chunk, r'<img data-src="([^"]+)"')
+            title = _text(_search(chunk, r'class="card__title"><a[^>]*>(.*?)</a>'))
+            if not href or not image or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            author = _text(_search(chunk, r"<span>Автор:</span>\s*<a[^>]*>(.*?)</a>"))
+            narrator = _text(_search(chunk, r"<span>Исполнитель:</span>\s*<a[^>]*>(.*?)</a>"))
+            genre = _genres(_search(chunk, r"<span>Жанр:</span>(.*?)</li>"))
+            description = _text(_search(chunk, r'class="card__text[^"]*">(.*?)</p>'))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                href,
+                cfg.url(image),
+                description=description,
+                narrator=narrator,
+                genre=genre,
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
+def source_28(
+    fetcher: Fetcher,
+    cfg: SourceConfig,
+    max_pages: int,
+    state: Journal | None = None,
+) -> Iterator[Cover]:
+    seen: set[str] = set()
+    urls = (cfg.url("/" if page == 1 else f"/?page={page}") for page in _pages())
+    for url, html in fetcher.many(_todo(urls, state, max_pages)):
+        if not html:
+            break
+        cards = 0
+        for chunk in html.split('<article class="abook-item">')[1:]:
+            href = _search(chunk, r'class="image-abook" href="([^"]+)"')
+            image = _search(chunk, r'class="b-showshort__cover_image"[^>]*src="([^"]+)"')
+            title = _text(_search(chunk, r'class="book-title"[^>]*>(.*?)</a>'))
+            if not href or not image or href in seen:
+                continue
+            seen.add(href)
+            cards += 1
+            author = _text(_search(chunk, r'class="author-title"[^>]*>(.*?)</a>'))
+            narrator = _text(_search(chunk, r'rel="performer"[^>]*>(.*?)</a>'))
+            genre = _genres(_search(chunk, r'class="abook-genre">(.*?)</div>'))
+            description = _text(_search(chunk, r'class="abook-content">(.*?)</div>'))
+            yield Cover(
+                cfg.host,
+                "audiobook",
+                title,
+                author,
+                cfg.url(href),
+                image,
+                description=description,
+                narrator=narrator,
+                genre=genre,
+            )
+        if state and cards:
+            state.mark_page(url)
+        if not cards:
+            break
+
+
 ADAPTERS = {
     "source_1": source_1,
     "source_2": source_2,
@@ -622,4 +741,7 @@ ADAPTERS = {
     "source_19": source_19,
     "source_21": source_21,
     "source_24": source_24,
+    "source_26": source_26,
+    "source_27": source_27,
+    "source_28": source_28,
 }

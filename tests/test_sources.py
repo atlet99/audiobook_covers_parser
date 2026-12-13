@@ -17,6 +17,9 @@ from covers.sources import (
     source_19,
     source_21,
     source_24,
+    source_26,
+    source_27,
+    source_28,
 )
 
 
@@ -257,6 +260,62 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(covers[0].narrator, "Reader")
         self.assertEqual(covers[0].released, "2026")
         self.assertEqual(covers[0].genre, "Fantasy")
+
+    def test_biblus_listing(self):
+        cfg = SourceConfig("bl", "https://bl.test")
+        html = (
+            '<div class="_aab9b7 _5c0f1a" id="book1">'
+            '<a class="_bce453" href="/one.html">'
+            '<img class="_76d12c" src="https://img.test/1.jpg" alt="img" /></a>'
+            '<div class="_3dc935"><a href="/one.html" class="_3dc935">Title</a></div>'
+            '<div class="_eeab32"><span class="_a6370b">Автор:</span> '
+            '<a href="/a/1.html">Author</a></div>'
+            '<div class="_eeab32"><span class="_a6370b">Читает:</span> '
+            '<a href="/r/1.html">Reader</a></div>'
+            "</div>"
+        )
+        covers = list(source_26(FakeFetcher({"bl.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].narrator, "Reader")
+
+    def test_audioknigi_fun_listing(self):
+        cfg = SourceConfig("af", "https://af.test")
+        html = (
+            '<article class="card d-flex">'
+            '<a class="card__img img-fit-cover" href="https://af.test/1-book.html">'
+            '<img data-src="/uploads/1.webp" src="/uploads/1.jpg" alt="cover"></a>'
+            '<div class="card__desc"><div class="card__title"><a href="https://af.test/1-book.html">'
+            "Title</a></div>"
+            '<ul class="card__list"><li><span>Жанр:</span> <a>Фэнтези</a></li>'
+            "<li><span>Автор:</span> <a>Author</a></li>"
+            "<li><span>Исполнитель:</span> <a>Reader</a></li></ul>"
+            '<p class="card__text line-clamp">Blurb</p></div></article>'
+        )
+        covers = list(source_27(FakeFetcher({"af.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].cover_url, "https://af.test/uploads/1.webp")
+        self.assertEqual(covers[0].narrator, "Reader")
+        self.assertEqual(covers[0].description, "Blurb")
+
+    def test_baza_knig_listing(self):
+        cfg = SourceConfig("bk", "https://bk.test")
+        html = (
+            '<article class="abook-item">'
+            '<a class="image-abook" href="/audio-1-one" title="x">'
+            '<img class="b-showshort__cover_image" src="https://img.test/1.jpg" alt="c"></a>'
+            '<h2 class="abook-title"><a class="book-title" href="/audio-1-one" title="x">Title</a>'
+            '<span>автор </span><a class="author-title" href="/avtor-1-x">Author</a></h2>'
+            '<div class="abook-genre"><a href="/genre-3-x">Фэнтези</a></div>'
+            '<div class="abook-content"> Blurb </div>'
+            '<div class="a-info-item"><i class="fa fa-microphone"></i> Читает '
+            '<a rel="performer" href="/ispolnitel-1-x">Reader</a></div></article>'
+        )
+        covers = list(source_28(FakeFetcher({"bk.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].narrator, "Reader")
+        self.assertEqual(covers[0].genre, "Фэнтези")
+        self.assertEqual(covers[0].description, "Blurb")
 
     def test_akniga_listing(self):
         cfg = SourceConfig("ak", "https://ak.test")
