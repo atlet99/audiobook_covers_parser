@@ -16,9 +16,6 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY src ./src
-COPY Makefile ./
-
 RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /app
 
@@ -39,6 +36,11 @@ RUN apt-get update \
     && (apt-get install -y --no-install-recommends libasound2t64 \
         || apt-get install -y --no-install-recommends libasound2) \
     && rm -rf /var/lib/apt/lists/*
+
+# code last: src changes must not invalidate the expensive layers above
+COPY src ./src
+COPY Makefile ./
+RUN chown -R app:app /app/src /app/Makefile
 
 USER app
 

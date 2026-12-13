@@ -12,6 +12,15 @@ from urllib.parse import urljoin
 from curl_cffi import requests
 
 
+def _is_challenge(text: str) -> bool:
+    head = text[:4000]
+    return (
+        "challenges.cloudflare.com" in head
+        or "_cf_chl_opt" in head
+        or "Just a moment" in head[:600]
+    )
+
+
 def _find_checkbox(png: bytes) -> tuple[int, int, int] | None:
     # The Turnstile widget (bordered box, checkbox at its left) is unreachable
     # via DOM; locate its border lines in a screenshot instead.
@@ -109,6 +118,13 @@ class Fetcher:
                 if not solved and self._solve_js(url, response.text):
                     solved = True
                     continue
+                if not browser_tried and _is_challenge(response.text):
+                    # some egress IPs get a soft 200 interstitial instead of 403
+                    browser_tried = True
+                    html, cookies = self._browser(url)
+                    self._plant(cookies)
+                    if html and not _is_challenge(html):
+                        return html
                 return response.text
             if response.status_code == 429:
                 retry_after = response.headers.get("Retry-After") or ""
@@ -126,12 +142,7 @@ class Fetcher:
                 # a browser launch is expensive; one attempt per url is enough
                 browser_tried = True
                 html, cookies = self._browser(url)
-                for cookie in cookies:
-                    # a solved challenge (cf_clearance, bgate) rides the plain
-                    # session afterwards, so later pages skip the browser
-                    self.session.cookies.set(
-                        cookie["name"], cookie["value"], domain=cookie.get("domain") or None
-                    )
+                self._plant(cookies)
                 if html:
                     return html
             time.sleep(self.limiter.interval * (attempt + 1))
@@ -155,6 +166,14 @@ class Fetcher:
                 if next_url is not None:
                     window.append((next_url, pool.submit(self.get, next_url)))
                 yield url, future.result()
+
+    def _plant(self, cookies: list[dict]) -> None:
+        # a solved challenge (cf_clearance, bgate) rides the plain session
+        # afterwards, so later pages skip the browser
+        for cookie in cookies:
+            self.session.cookies.set(
+                cookie["name"], cookie["value"], domain=cookie.get("domain") or None
+            )
 
     def _solve_js(self, url: str, text: str) -> bool:
         # ponytail: two JS gates solved over plain HTTP, no browser needed: a page
