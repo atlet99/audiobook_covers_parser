@@ -11,8 +11,6 @@ WORKDIR /app
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git openssh-client xvfb \
-    && (apt-get install -y --no-install-recommends libgtk-3-0t64 \
-        || apt-get install -y --no-install-recommends libgtk-3-0) \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -32,6 +30,13 @@ RUN camoufox fetch \
     && mv /root/.cache/camoufox /home/app/.cache/camoufox \
     && chown -R app:app /home/app/.cache \
     && chmod -R a+rX /usr/local/lib/python3.13/site-packages/fpgen
+
+# GTK libs for the Firefox binary; kept after the fetch layer so changing this
+# never re-downloads the ~1.3GB browser
+RUN apt-get update \
+    && (apt-get install -y --no-install-recommends libgtk-3-0t64 \
+        || apt-get install -y --no-install-recommends libgtk-3-0) \
+    && rm -rf /var/lib/apt/lists/*
 
 USER app
 
