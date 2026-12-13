@@ -20,6 +20,7 @@ from covers.sources import (
     source_15,
     source_16,
     source_17,
+    source_18,
     source_19,
     source_20,
     source_21,
@@ -466,6 +467,19 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(len(covers), 1)
         self.assertEqual(covers[0].title, "Радио Книга")
         self.assertEqual(covers[0].page_url, "https://rp.test/audiobooks#721")
+
+    def test_kniga_audio_listing(self):
+        cfg = SourceConfig("ka", "https://ka.test")
+        html = (
+            '<div class="th-item"><a class="th-in fx-col" href="https://ka.test/b/1.html">'
+            '<div class="th-title fx-last">Title - Author</div>'
+            '<img src="/uploads/1.jpg" alt="Title - Author"></a></div>'
+        )
+        covers = list(source_18(FakeFetcher({"ka.test/": html}), cfg, 1))
+        self.assertEqual(len(covers), 1)
+        self.assertEqual(covers[0].title, "Title")
+        self.assertEqual(covers[0].author, "Author")
+        self.assertEqual(covers[0].cover_url, "https://ka.test/uploads/1.jpg")
 
     def test_audio_biblioteka_listing(self):
         cfg = SourceConfig("ab", "https://ab.test")

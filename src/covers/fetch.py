@@ -6,10 +6,60 @@ import time
 from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from itertools import islice
+from itertools import islice, pairwise
 from urllib.parse import urljoin
 
 from curl_cffi import requests
+
+
+def _find_checkbox(png: bytes) -> tuple[int, int, int] | None:
+    # The Turnstile widget (bordered box, checkbox at its left) is unreachable
+    # via DOM; locate its border lines in a screenshot instead.
+    try:
+        import io
+
+        from PIL import Image
+    except ImportError:
+        return None
+    im = Image.open(io.BytesIO(png)).convert("L")
+    width, height = im.size
+    px = im.load()
+    rows: list[tuple[int, int]] = []
+    for y in range(height):
+        run = best = start = best_start = 0
+        for x in range(width):
+            if px[x, y] > 150:
+                if run == 0:
+                    start = x
+                run += 1
+                if run > best:
+                    best, best_start = run, start
+            else:
+                run = 0
+        if best >= 200:
+            rows.append((y, best_start))
+    for (y0, x0), (y1, _) in pairwise(rows):
+        if 40 <= y1 - y0 <= 120:
+            return x0 + 26, (y0 + y1) // 2, width
+    return None
+
+
+def _human_click(page, x: float, y: float) -> None:
+    # ponytail: a straight teleport-then-click reads as synthetic; ease there
+    # in jittered steps and press like a person (down, tiny pause, up)
+    steps = 18
+    start_x, start_y = random.randint(60, 300), random.randint(60, 300)
+    for i in range(1, steps + 1):
+        t = i / steps
+        page.mouse.move(
+            start_x + (x - start_x) * t + random.uniform(-6, 6),
+            start_y + (y - start_y) * t + random.uniform(-6, 6),
+        )
+        page.wait_for_timeout(25)
+    page.wait_for_timeout(random.randint(250, 600))
+    page.mouse.down()
+    page.wait_for_timeout(random.randint(80, 200))
+    page.mouse.up()
 
 
 class RateLimiter:
@@ -73,7 +123,13 @@ class Fetcher:
             if response.status_code in {403, 503} and not browser_tried:
                 # a browser launch is expensive; one attempt per url is enough
                 browser_tried = True
-                html = self._browser(url)
+                html, cookies = self._browser(url)
+                for cookie in cookies:
+                    # a solved challenge (cf_clearance, bgate) rides the plain
+                    # session afterwards, so later pages skip the browser
+                    self.session.cookies.set(
+                        cookie["name"], cookie["value"], domain=cookie.get("domain") or None
+                    )
                 if html:
                     return html
             time.sleep(self.limiter.interval * (attempt + 1))
@@ -119,8 +175,7 @@ class Fetcher:
             print(f"js challenge {url}: {error}", file=sys.stderr)
         return False
 
-    @staticmethod
-    def _browser(url: str) -> str | None:
+    def _browser(self, url: str) -> tuple[str | None, list[dict]]:
         try:
             from camoufox.pkgman import camoufox_path
 
@@ -128,10 +183,32 @@ class Fetcher:
             camoufox_path(download_if_missing=False)
             from camoufox.sync_api import Camoufox
 
-            with Camoufox(headless=True) as browser:
+            # Cloudflare's interactive challenge only clears in a headed window:
+            # an Xvfb virtual display on the server, the real display elsewhere
+            headed = "virtual" if sys.platform.startswith("linux") else False
+            with Camoufox(headless=headed, humanize=True, i_know_what_im_doing=True) as browser:
                 page = browser.new_page()
                 page.goto(url, wait_until="domcontentloaded", timeout=60_000)
-                return page.content()
+                clicks = 0
+                for _ in range(50):
+                    title = page.title().lower()
+                    if "moment" not in title and "момент" not in title:
+                        break
+                    # the widget lives in a closed shadow root / churning frame:
+                    # no DOM selector reaches its checkbox, pixels do
+                    shot = _find_checkbox(page.screenshot())
+                    if shot and clicks < 5:
+                        scale = page.evaluate("window.innerWidth") / shot[2]
+                        clicks += 1
+                        _human_click(page, shot[0] * scale, shot[1] * scale)
+                    else:
+                        page.mouse.move(random.randint(80, 900), random.randint(80, 600))
+                    page.wait_for_timeout(3000)
+                btn = page.query_selector("#bgc")
+                if btn:
+                    btn.click()
+                    page.wait_for_timeout(5000)
+                return page.content(), page.context.cookies()
         except Exception as error:  # noqa: BLE001
             print(f"browser {url}: {error}", file=sys.stderr)
-            return None
+            return None, []

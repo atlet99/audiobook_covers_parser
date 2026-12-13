@@ -10,7 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git openssh-client \
+    && apt-get install -y --no-install-recommends git openssh-client xvfb \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -22,5 +22,9 @@ COPY Makefile ./
 RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /app
 USER app
+
+# the patched Firefox build behind the browser fallback (~1.3GB, fetched once
+# at build time so runtime never downloads it)
+RUN camoufox fetch
 
 CMD ["sh", "-c", "python -m covers && python -m covers.publish"]
