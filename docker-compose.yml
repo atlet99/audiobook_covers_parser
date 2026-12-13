@@ -38,3 +38,5 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+      # camoufox writes its fontconfig cache next to the binary; rootfs is RO
+      - /home/app/.cache/camoufox/fontconfig
