@@ -24,7 +24,7 @@ RUN useradd --create-home --uid 1000 app \
 # model lands in site-packages), then hand the cache to the runtime user
 RUN camoufox fetch \
     && mkdir -p /home/app/.cache \
-    && mv /root/.cache/camoufox /home/app/.cache/camoufox \
+    && for cache in camoufox camoucat; do if [ -d /root/.cache/$cache ]; then mv /root/.cache/$cache /home/app/.cache/$cache; fi; done \
     && chown -R app:app /home/app/.cache \
     && chmod -R a+rX /usr/local/lib/python3.13/site-packages/fpgen
 

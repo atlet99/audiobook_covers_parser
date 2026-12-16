@@ -40,3 +40,4 @@ services:
       - /tmp
       # camoufox writes its fontconfig cache next to the binary; rootfs is RO
       - /home/app/.cache/camoufox/fontconfig:uid=1000,gid=1000,mode=0755
+      - /home/app/.cache/camoucat/fontconfig:uid=1000,gid=1000,mode=0755
